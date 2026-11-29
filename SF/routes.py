@@ -153,9 +153,9 @@ def indexnow_key_verification(key):
 def sitemap_classes():
     """Dinamik sitemap - Tüm sınıfları listele"""
     try:
-        base_url = request.host_url.rstrip('/')
+        base_url = _get_canonical_base_url()
         
-        siniflar = Sinif.query.order_by(Sinif.id).all()
+        siniflar = get_ordered_siniflar()
         
         xml_data = '<?xml version="1.0" encoding="UTF-8"?>\n'
         xml_data += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -189,7 +189,7 @@ def sitemap_classes():
 def sitemap_courses():
     """Dinamik sitemap - Tüm dersleri listele"""
     try:
-        base_url = request.host_url.rstrip('/')
+        base_url = _get_canonical_base_url()
         
         dersler = db.session.query(Ders, Sinif).join(
             Sinif, Ders.sinif_id == Sinif.id
@@ -227,7 +227,7 @@ def sitemap_courses():
 def sitemap_content():
     """Dinamik sitemap - Tüm içerikleri listele"""
     try:
-        base_url = request.host_url.rstrip('/')
+        base_url = _get_canonical_base_url()
         
         icerikler = db.session.query(
             Icerik, Unite, Ders, Sinif
@@ -749,16 +749,134 @@ def get_schools_filtered(district_id, school_type_id):
         return jsonify({'error': 'Veriler alınamadı'}), 500
 
 
+def _default_sinif_sort_key(sinif_obj):
+    """Özel sıra kaydedilmemiş sınıflar için doğal eğitim sırası (1..12 -> LGS -> TYT -> AYT)"""
+    name = (sinif_obj.sinif or '').strip()
+    upper = name.upper()
+    m = re.match(r'^(\d+)', name)
+    if m:
+        return (0, int(m.group(1)), sinif_obj.id)
+    exam_order = {'LGS': 1, 'TYT': 2, 'AYT': 3, 'YKS': 4, 'MEZUN': 5}
+    for key, rank in exam_order.items():
+        if key in upper:
+            return (1, rank, sinif_obj.id)
+    return (2, upper, sinif_obj.id)
+
+
+def _apply_saved_order(items, settings_key, fallback_key=None):
+    """Mevcut Settings tablosundaki özel ID listesine göre öğeleri sıralar"""
+    if not items:
+        return []
+    fb = fallback_key or (lambda x: x.id)
+    saved_ids = []
+    try:
+        raw = Settings.get(settings_key)
+        if raw:
+            import json
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                saved_ids = [int(x) for x in parsed if str(x).isdigit()]
+    except Exception as e:
+        app.logger.warning(f"{settings_key} okuma hatası: {str(e)}")
+
+    if not saved_ids:
+        return sorted(items, key=fb)
+
+    order_map = {item_id: idx for idx, item_id in enumerate(saved_ids)}
+    ordered = [x for x in items if x.id in order_map]
+    ordered.sort(key=lambda x: order_map[x.id])
+    unordered = [x for x in items if x.id not in order_map]
+    unordered.sort(key=fb)
+    return ordered + unordered
+
+
+def _prune_order_setting(settings_key, removed_id):
+    """Silinen öğenin ID'sini kayıtlı sıralama listesinden temizler"""
+    try:
+        import json
+        raw_order = Settings.get(settings_key)
+        if raw_order:
+            parsed = [int(x) for x in json.loads(raw_order) if int(x) != int(removed_id)]
+            Settings.set(settings_key, json.dumps(parsed))
+            db.session.commit()
+    except Exception:
+        pass
+
+
+def get_ordered_siniflar():
+    """Sınıfları Settings('sinif_order') özel sırasına göre döndürür (0 DB şema değişikliği)"""
+    all_siniflar = Sinif.query.order_by(Sinif.id).all()
+    return _apply_saved_order(all_siniflar, 'sinif_order', fallback_key=_default_sinif_sort_key)
+
+
+def get_ordered_dersler(sinif_id):
+    """Belirli bir sınıftaki dersleri özel sıraya göre döndürür"""
+    dersler = Ders.query.filter_by(sinif_id=sinif_id).order_by(Ders.id.asc()).all()
+    return _apply_saved_order(dersler, f'ders_order:{sinif_id}')
+
+
+def get_ordered_uniteler(ders_id):
+    """Belirli bir dersteki üniteleri özel sıraya göre döndürür"""
+    uniteler = Unite.query.filter_by(ders_id=ders_id).order_by(Unite.id.asc()).all()
+    return _apply_saved_order(uniteler, f'unite_order:{ders_id}')
+
+
+def get_ordered_icerikler(unite_id):
+    """Belirli bir ünitedeki içerikleri özel sıraya göre döndürür"""
+    icerikler = Icerik.query.filter_by(unite_id=unite_id).order_by(Icerik.id.asc()).all()
+    return _apply_saved_order(icerikler, f'icerik_order:{unite_id}')
+
+
+def _queue_ga_event(event_name, params=None):
+    """Redirect sonrası bir kez tetiklenecek GA4 olayını session kuyruğuna ekler."""
+    try:
+        events = list(session.get('_ga_events') or [])
+        events.append({'name': str(event_name), 'params': params or {}})
+        session['_ga_events'] = events[-5:]
+    except Exception:
+        pass
+
+
+def _pop_ga_events():
+    """Sadece GA4 şablonu render edildiğinde bekleyen tek seferlik olayları tüketir."""
+    try:
+        events = session.pop('_ga_events', None)
+        return events if isinstance(events, list) else []
+    except Exception:
+        return []
+
+
+def _get_canonical_base_url():
+    """SEO canonical ve sitemap URL'leri için tek kanonsal alan adını döndürür."""
+    configured = (app.config.get('BASE_URL') or '').strip().rstrip('/')
+    if configured:
+        return configured
+    return request.host_url.rstrip('/')
+
+
+app.jinja_env.globals['pop_ga_events'] = _pop_ga_events
+app.jinja_env.globals['canonical_base_url'] = _get_canonical_base_url
+
+
 @app.context_processor
 def inject_siniflar():
     # siniflar cache'lenir; active_sinif per-request olduğu için cache dışında kalır
     @_cache_cached(timeout=300, key_prefix='inject_siniflar')
     def _get_siniflar():
-        return Sinif.query.order_by(Sinif.id).all()
+        return get_ordered_siniflar()
 
     siniflar = _get_siniflar()
     active_sinif = getattr(g, 'active_sinif', None)
     return dict(siniflar=siniflar, active_sinif=active_sinif)
+
+
+def invalidate_siniflar_cache():
+    """Üst navbar sınıf listesi önbelleğini anında temizler"""
+    if cache:
+        try:
+            cache.delete('inject_siniflar')
+        except Exception as e:
+            app.logger.warning(f"Sınıf cache temizleme hatası: {str(e)}")
 
 @app.before_request
 def set_active_sinif():
@@ -791,7 +909,7 @@ def home():
 @app.route('/<slug>')
 def sinif(slug):
     sinif = Sinif.query.filter_by(slug=slug).first_or_404()
-    dersler = Ders.query.filter_by(sinif_id=sinif.id).all()
+    dersler = get_ordered_dersler(sinif.id)
     return render_template('sinif.html', sinif=sinif, dersler=dersler, title=f"{sinif.sinif}. Sınıf")
 
 
@@ -817,7 +935,7 @@ def build_okundu_set(user_id, icerik_ids):
 
 def _prepare_uniteler_with_icerikler(ders_id):
     """
-    N+1 yerine 2 sorgu: tüm üniteler + tüm icerikler tek sorguda çekilir.
+    N+1 yerine toplu sorgu: üniteler + içerikler + özel sıralama ayarları çekilir.
     """
     uniteler = Unite.query.filter_by(ders_id=ders_id).order_by(Unite.id.asc()).all()
     if not uniteler:
@@ -829,6 +947,31 @@ def _prepare_uniteler_with_icerikler(ders_id):
         .order_by(Icerik.id.asc())
         .all()
     )
+
+    # Ünite ve içerik özel sıralama ayarlarını tek sorguda çek
+    order_keys = [f'unite_order:{ders_id}'] + [f'icerik_order:{uid}' for uid in unite_ids]
+    order_settings = {}
+    try:
+        import json
+        for row in Settings.query.filter(Settings.key.in_(order_keys)).all():
+            if row.value:
+                parsed = json.loads(row.value)
+                if isinstance(parsed, list):
+                    order_settings[row.key] = [int(x) for x in parsed if str(x).isdigit()]
+    except Exception as e:
+        app.logger.warning(f"Sıralama ayarları okunamadı (ders={ders_id}): {str(e)}")
+
+    def _sort_by_ids(items, saved_ids):
+        if not saved_ids:
+            return items
+        pos = {item_id: idx for idx, item_id in enumerate(saved_ids)}
+        ordered = [x for x in items if x.id in pos]
+        ordered.sort(key=lambda x: pos[x.id])
+        rest = [x for x in items if x.id not in pos]
+        return ordered + rest
+
+    uniteler = _sort_by_ids(uniteler, order_settings.get(f'unite_order:{ders_id}'))
+
     icerikler_map = {}
     for ic in all_icerikler:
         icerikler_map.setdefault(ic.unite_id, []).append(ic)
@@ -837,7 +980,7 @@ def _prepare_uniteler_with_icerikler(ders_id):
             'id': u.id,
             'unite': u.unite,
             'unite_slug': u.slug,
-            'icerikler': icerikler_map.get(u.id, [])
+            'icerikler': _sort_by_ids(icerikler_map.get(u.id, []), order_settings.get(f'icerik_order:{u.id}'))
         }
         for u in uniteler
     ]
@@ -1275,14 +1418,22 @@ def icerik(sinif_slug, ders_slug, unite_slug, icerik_slug):
         if current_user.is_authenticated and all_icerik_ids:
             okundu_set = build_okundu_set(current_user.id, all_icerik_ids)
 
-        # İçerikle ilgili diğer verileri çek
-        videolar = VideoIcerik.query.filter_by(
+        # İçerikle ilgili diğer verileri çek (Shorts ve normal videolar ayrı gösterilir)
+        tum_videolar = VideoIcerik.query.filter_by(
             icerik_id=icerik_id, aktif=True
         ).order_by(VideoIcerik.sira.asc()).all()
+        shorts_videolar = [v for v in tum_videolar if v.is_short]
+        videolar = [v for v in tum_videolar if not v.is_short]
         
         ders_notlari = DersNotu.query.filter_by(
             icerik_id=icerik_id
         ).order_by(DersNotu.eklenme_tarihi.desc()).all()
+
+        soru_sayisi = Soru.query.filter_by(icerik_id=icerik_id).count()
+        unite_soru_sayisi = 0
+        if soru_sayisi == 0:
+            unite_soru_sayisi = Soru.query.join(Icerik).filter(Icerik.unite_id == unite.id).count()
+        is_read_current = icerik_id in okundu_set
         
         # Önceki/sonraki navigasyon — uniteler_wrapped'deki mevcut veriyi kullan, ek sorgu atmadan
         all_contents = []
@@ -1357,8 +1508,12 @@ def icerik(sinif_slug, ders_slug, unite_slug, icerik_slug):
             icerik=icerik,
             icerik_html=enriched_icerik_html,
             uniteler=uniteler_wrapped,
+            shorts_videolar=shorts_videolar,
             videolar=videolar,
             ders_notlari=ders_notlari,
+            soru_sayisi=soru_sayisi,
+            unite_soru_sayisi=unite_soru_sayisi,
+            is_read_current=is_read_current,
             active_icerik_id=icerik_id,
             okundu_set=okundu_set,
             prev_content=prev_content,
@@ -2071,6 +2226,7 @@ def google_login_callback():
     if user:
         # Kullanıcı zaten kayıtlı, giriş yap
         login_user(user)
+        _queue_ga_event('login', {'method': 'google'})
         
         # ✅ Giriş logla
         log_user_action(
@@ -2144,6 +2300,7 @@ def google_login_callback():
             db.session.commit()
             
             login_user(user)
+            _queue_ga_event('sign_up', {'method': 'google'})
             flash("Google hesabınızla başarıyla kayıt oldunuz! Kullanım koşullarını ve gizlilik politikasını kabul etmiş sayılırsınız. Lütfen profilinizi tamamlayın.", "success")
         except Exception as e:
             db.session.rollback()
@@ -2301,6 +2458,7 @@ def register():
                     
                     # ✅ Doğrulama emaili gönder
                     email_sent = send_verification_email(user)
+                    _queue_ga_event('sign_up', {'method': 'email'})
                     
                     # ✅ Güvenli log yazma
                     app.logger.info(f"New user registered - ID: {user.id}, IP: {registration_ip}, Email sent: {email_sent}")
@@ -2414,6 +2572,7 @@ def login():
                         db.session.commit()
                         
                         login_user(user, remember=remember_me)
+                        _queue_ga_event('login', {'method': 'email'})
                         
                         app.logger.info(f"User login successful - ID: {user.id}, IP: {client_ip}")
                         
@@ -3925,6 +4084,7 @@ def add_konu():
             yeni_sinif = Sinif(sinif=form.sinif.data)
             db.session.add(yeni_sinif)
             db.session.commit()
+            invalidate_siniflar_cache()
             
             # 🔍 IndexNow: Yeni sınıfı arama motorlarına bildir
             try:
@@ -3941,8 +4101,55 @@ def add_konu():
         flash('Sınıf eklenirken bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.', 'danger')
         app.logger.error(f'DB Hatası: {str(e)}')
     
-    siniflar = Sinif.query.order_by(Sinif.id).all()
-    return render_template('add_konu.html', form=form, siniflar=siniflar)
+    siniflar = get_ordered_siniflar()
+    return render_template('add_konu.html', form=form, siniflar=siniflar, title='Konu Girişi / Sınıf Sıralama')
+
+
+@app.route('/konu_ekleme/reorder', methods=['POST'])
+@admin_required
+def reorder_siniflar():
+    """Admin - Sınıfların üst navbar ve liste sırasını kaydet (Settings tablosu)"""
+    import json
+    try:
+        data = request.get_json(silent=True) or {}
+        if data.get('reset'):
+            Settings.set('sinif_order', '')
+            db.session.commit()
+            invalidate_siniflar_cache()
+            ordered = get_ordered_siniflar()
+            return jsonify({
+                'success': True,
+                'order': [s.id for s in ordered],
+                'message': 'Otomatik eğitim sırasına döndürüldü.'
+            }), 200
+
+        raw_order = data.get('order')
+        if not isinstance(raw_order, list) or not raw_order:
+            return jsonify({'success': False, 'message': 'Geçersiz sıralama verisi.'}), 400
+
+        existing_ids = {s.id for s in Sinif.query.with_entities(Sinif.id).all()}
+        clean_ids = []
+        seen = set()
+        for item in raw_order:
+            try:
+                sid = int(item)
+            except (TypeError, ValueError):
+                continue
+            if sid in existing_ids and sid not in seen:
+                clean_ids.append(sid)
+                seen.add(sid)
+
+        if not clean_ids:
+            return jsonify({'success': False, 'message': 'Geçerli sınıf bulunamadı.'}), 400
+
+        Settings.set('sinif_order', json.dumps(clean_ids))
+        db.session.commit()
+        invalidate_siniflar_cache()
+        return jsonify({'success': True, 'order': clean_ids, 'message': 'Sıralama kaydedildi.'}), 200
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f'Sınıf sıralama hatası: {str(e)}')
+        return jsonify({'success': False, 'message': 'Sıralama kaydedilirken hata oluştu.'}), 500
 
 
 
@@ -3972,6 +4179,7 @@ def update_konu(id):
             konu.sinif = form.sinif.data
             konu.slug = new_slug
             db.session.commit()
+            invalidate_siniflar_cache()
 
             # 🔍 IndexNow: Güncellenen sınıfı bildir
             try:
@@ -4002,6 +4210,17 @@ def delete_konu(id):
     try:
         db.session.delete(sinif)  # Cascade silme otomatik çalışır
         db.session.commit()
+        # Kayıtlı sıralamadan silinen sınıf ID'sini temizle
+        try:
+            import json
+            raw_order = Settings.get('sinif_order')
+            if raw_order:
+                parsed = [int(x) for x in json.loads(raw_order) if int(x) != id]
+                Settings.set('sinif_order', json.dumps(parsed))
+                db.session.commit()
+        except Exception:
+            pass
+        invalidate_siniflar_cache()
         flash('Sınıf başarıyla silindi.', 'success')
     except SQLAlchemyError as e:
         db.session.rollback()
@@ -4049,11 +4268,52 @@ def add_ders(id):
         flash('Ders eklenirken bir hata oluştu!', 'danger')
         app.logger.error(f'Hata: {str(e)}')
     
-    # Mevcut dersleri getir
-    dersler = Ders.query.filter_by(sinif_id=id).order_by(Ders.id)
+    # Mevcut dersleri özel sırayla getir
+    dersler = get_ordered_dersler(id)
     sinif = Sinif.query.get_or_404(id)
     
-    return render_template('add_ders.html', dersler=dersler, form=form, sinif=sinif)
+    return render_template('add_ders.html', dersler=dersler, form=form, sinif=sinif, title=f'{sinif.sinif} — Ders Yönetimi')
+
+
+@app.route('/konu_ekleme/<int:id>/ders_reorder', methods=['POST'])
+@admin_required
+def reorder_dersler(id):
+    """Admin - Bir sınıftaki derslerin sırasını kaydet"""
+    import json
+    try:
+        data = request.get_json(silent=True) or {}
+        key = f'ders_order:{id}'
+        if data.get('reset'):
+            Settings.set(key, '')
+            db.session.commit()
+            return jsonify({'success': True, 'message': 'Varsayılan sıraya döndürüldü.'}), 200
+
+        raw_order = data.get('order')
+        if not isinstance(raw_order, list) or not raw_order:
+            return jsonify({'success': False, 'message': 'Geçersiz sıralama verisi.'}), 400
+
+        valid_ids = {d.id for d in Ders.query.filter_by(sinif_id=id).with_entities(Ders.id).all()}
+        clean_ids = []
+        seen = set()
+        for item in raw_order:
+            try:
+                did = int(item)
+            except (TypeError, ValueError):
+                continue
+            if did in valid_ids and did not in seen:
+                clean_ids.append(did)
+                seen.add(did)
+
+        if not clean_ids:
+            return jsonify({'success': False, 'message': 'Geçerli ders bulunamadı.'}), 400
+
+        Settings.set(key, json.dumps(clean_ids))
+        db.session.commit()
+        return jsonify({'success': True, 'order': clean_ids, 'message': 'Ders sıralaması kaydedildi.'}), 200
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f'Ders sıralama hatası: {str(e)}')
+        return jsonify({'success': False, 'message': 'Sıralama kaydedilirken hata oluştu.'}), 500
 
 
 @app.route('/konu_ekleme/<int:id>/<int:sub_id>', methods=['GET', 'POST'])
@@ -4118,6 +4378,7 @@ def delete_ders(id, sub_id):
 
         db.session.delete(ders)
         db.session.commit()
+        _prune_order_setting(f'ders_order:{sinif_id}', sub_id)
 
         # 🔍 IndexNow: Silinen dersi bildir
         if del_sinif_slug and del_ders_slug:
@@ -4181,9 +4442,50 @@ def add_unite(id, sub_id):
         flash('Veritabanı hatası: Ünite eklenemedi!', 'error')
         app.logger.error(f'DB Hatası: {str(e)}')
     
-    # Mevcut üniteleri getir ve sırala
-    uniteler = Unite.query.filter_by(ders_id=sub_id).order_by(Unite.id)    
-    return render_template('add_unite.html', form=form, uniteler=uniteler, ders=ders, id=id, sub_id=sub_id)
+    # Mevcut üniteleri özel sırayla getir
+    uniteler = get_ordered_uniteler(sub_id)
+    return render_template('add_unite.html', form=form, uniteler=uniteler, ders=ders, id=id, sub_id=sub_id, title=f'{ders.ders_adi} — Ünite Yönetimi')
+
+
+@app.route('/konu_ekleme/<int:id>/<int:sub_id>/unite_reorder', methods=['POST'])
+@admin_required
+def reorder_uniteler(id, sub_id):
+    """Admin - Bir dersteki ünitelerin sırasını kaydet"""
+    import json
+    try:
+        data = request.get_json(silent=True) or {}
+        key = f'unite_order:{sub_id}'
+        if data.get('reset'):
+            Settings.set(key, '')
+            db.session.commit()
+            return jsonify({'success': True, 'message': 'Varsayılan sıraya döndürüldü.'}), 200
+
+        raw_order = data.get('order')
+        if not isinstance(raw_order, list) or not raw_order:
+            return jsonify({'success': False, 'message': 'Geçersiz sıralama verisi.'}), 400
+
+        valid_ids = {u.id for u in Unite.query.filter_by(ders_id=sub_id).with_entities(Unite.id).all()}
+        clean_ids = []
+        seen = set()
+        for item in raw_order:
+            try:
+                uid = int(item)
+            except (TypeError, ValueError):
+                continue
+            if uid in valid_ids and uid not in seen:
+                clean_ids.append(uid)
+                seen.add(uid)
+
+        if not clean_ids:
+            return jsonify({'success': False, 'message': 'Geçerli ünite bulunamadı.'}), 400
+
+        Settings.set(key, json.dumps(clean_ids))
+        db.session.commit()
+        return jsonify({'success': True, 'order': clean_ids, 'message': 'Ünite sıralaması kaydedildi.'}), 200
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f'Ünite sıralama hatası: {str(e)}')
+        return jsonify({'success': False, 'message': 'Sıralama kaydedilirken hata oluştu.'}), 500
 
 
 @app.route('/konu_ekleme/<int:id>/<int:sub_id>/unite_delete/<int:unite_id>', methods=['GET', 'POST'])
@@ -4197,6 +4499,7 @@ def delete_unite(id, sub_id, unite_id):
         # İçeriği sil
         db.session.delete(konu)
         db.session.commit()
+        _prune_order_setting(f'unite_order:{sub_id}', unite_id)
         
         # 🔍 IndexNow: Silinen üniteyi bildir
         if del_sinif_slug and del_ders_slug:
@@ -4565,8 +4868,49 @@ def add_icerik(id, sub_id, unite_id):
         flash('İçerik eklenirken hata oluştu!', 'error')
         app.logger.error(f'DB Hatası: {str(e)}')
     
-    icerikler = Icerik.query.filter_by(unite_id=unite_id).order_by(Icerik.id)
-    return render_template('add_icerik.html', form=form, unite=unite, icerikler=icerikler, id=id, sub_id=sub_id, unite_id=unite_id)
+    icerikler = get_ordered_icerikler(unite_id)
+    return render_template('add_icerik.html', form=form, unite=unite, icerikler=icerikler, id=id, sub_id=sub_id, unite_id=unite_id, title=f'{unite.unite} — İçerik Yönetimi')
+
+
+@app.route('/konu_ekleme/<int:id>/<int:sub_id>/<int:unite_id>/icerik_reorder', methods=['POST'])
+@admin_required
+def reorder_icerikler(id, sub_id, unite_id):
+    """Admin - Bir ünitedeki içeriklerin sırasını kaydet"""
+    import json
+    try:
+        data = request.get_json(silent=True) or {}
+        key = f'icerik_order:{unite_id}'
+        if data.get('reset'):
+            Settings.set(key, '')
+            db.session.commit()
+            return jsonify({'success': True, 'message': 'Varsayılan sıraya döndürüldü.'}), 200
+
+        raw_order = data.get('order')
+        if not isinstance(raw_order, list) or not raw_order:
+            return jsonify({'success': False, 'message': 'Geçersiz sıralama verisi.'}), 400
+
+        valid_ids = {ic.id for ic in Icerik.query.filter_by(unite_id=unite_id).with_entities(Icerik.id).all()}
+        clean_ids = []
+        seen = set()
+        for item in raw_order:
+            try:
+                icid = int(item)
+            except (TypeError, ValueError):
+                continue
+            if icid in valid_ids and icid not in seen:
+                clean_ids.append(icid)
+                seen.add(icid)
+
+        if not clean_ids:
+            return jsonify({'success': False, 'message': 'Geçerli içerik bulunamadı.'}), 400
+
+        Settings.set(key, json.dumps(clean_ids))
+        db.session.commit()
+        return jsonify({'success': True, 'order': clean_ids, 'message': 'İçerik sıralaması kaydedildi.'}), 200
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f'İçerik sıralama hatası: {str(e)}')
+        return jsonify({'success': False, 'message': 'Sıralama kaydedilirken hata oluştu.'}), 500
 
 
 @app.route('/konu_ekleme/<int:id>/<int:sub_id>/<int:unite_id>/icerik_edit/<int:icerik_id>', methods=['GET', 'POST'])
@@ -4680,6 +5024,7 @@ def delete_icerik(id, sub_id, unite_id, icerik_id):
         # İçeriği sil
         db.session.delete(icerik)
         db.session.commit()
+        _prune_order_setting(f'icerik_order:{unite_id}', icerik_id)
 
         # 🔍 IndexNow: Silinen içeriği bildir
         if del_sinif_slug and del_ders_slug and del_unite_slug and del_icerik_slug:
@@ -6079,17 +6424,17 @@ def admin_students():
 
 @app.route('/get_dersler/<int:sinif_id>')
 def get_dersler(sinif_id):
-    dersler = Ders.query.filter_by(sinif_id=sinif_id).all()
+    dersler = get_ordered_dersler(sinif_id)
     return jsonify([{'id': d.id, 'ders_adi': d.ders_adi} for d in dersler])
 
 @app.route('/get_uniteler/<int:ders_id>')
 def get_uniteler(ders_id):
-    uniteler = Unite.query.filter_by(ders_id=ders_id).all()
+    uniteler = get_ordered_uniteler(ders_id)
     return jsonify([{'id': u.id, 'unite': u.unite} for u in uniteler])
 
 @app.route('/get_icerikler/<int:unite_id>')
 def get_icerikler(unite_id):
-    icerikler = Icerik.query.filter_by(unite_id=unite_id).all()
+    icerikler = get_ordered_icerikler(unite_id)
     return jsonify([{'id': i.id, 'baslik': i.baslik} for i in icerikler])
 
 
@@ -6748,57 +7093,100 @@ def bulk_delete_sorular():
         return redirect(url_for('list_sorular'))
 
 
+def _save_last_curriculum_selection(sinif_id, ders_id, unite_id, icerik_id):
+    """Son seçilen Sınıf/Ders/Ünite/İçerik bilgisini admin oturumunda saklar."""
+    try:
+        sid = int(sinif_id or 0)
+        did = int(ders_id or 0)
+        uid = int(unite_id or 0)
+        icid = int(icerik_id or 0)
+        if sid > 0:
+            session['last_resource_selection'] = {
+                'sinif_id': sid,
+                'ders_id': did,
+                'unite_id': uid,
+                'icerik_id': icid,
+            }
+            session.modified = True
+    except (TypeError, ValueError):
+        pass
+
+
+def _populate_curriculum_form(form, is_post=False):
+    """
+    Sınıf/Ders/Ünite/İçerik seçeneklerini özel sıralamayla doldurur.
+    GET isteğinde oturumdaki son seçimi (varsa) otomatik geri yükler.
+    """
+    siniflar = get_ordered_siniflar()
+    form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
+    form.ders.choices = [(0, 'Önce Sınıf Seçiniz')]
+    form.unite.choices = [(0, 'Önce Ders Seçiniz')]
+    form.icerik.choices = [(0, 'Önce Ünite Seçiniz')]
+
+    if is_post:
+        sel_sinif = int(form.sinif.data or 0)
+        sel_ders = int(form.ders.data or 0)
+        sel_unite = int(form.unite.data or 0)
+        sel_icerik = int(form.icerik.data or 0)
+        _save_last_curriculum_selection(sel_sinif, sel_ders, sel_unite, sel_icerik)
+    else:
+        saved = session.get('last_resource_selection') or {}
+        sel_sinif = int(saved.get('sinif_id') or 0)
+        sel_ders = int(saved.get('ders_id') or 0)
+        sel_unite = int(saved.get('unite_id') or 0)
+        sel_icerik = int(saved.get('icerik_id') or 0)
+
+    valid_sinif_ids = {s.id for s in siniflar}
+    if sel_sinif not in valid_sinif_ids:
+        sel_sinif = sel_ders = sel_unite = sel_icerik = 0
+
+    if sel_sinif > 0:
+        dersler = get_ordered_dersler(sel_sinif)
+        form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
+        if sel_ders not in {d.id for d in dersler}:
+            sel_ders = sel_unite = sel_icerik = 0
+
+    if sel_ders > 0:
+        uniteler = get_ordered_uniteler(sel_ders)
+        form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
+        if sel_unite not in {u.id for u in uniteler}:
+            sel_unite = sel_icerik = 0
+
+    if sel_unite > 0:
+        icerikler = get_ordered_icerikler(sel_unite)
+        form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
+        if sel_icerik not in {i.id for i in icerikler}:
+            sel_icerik = 0
+
+    if not is_post:
+        form.sinif.data = sel_sinif
+        form.ders.data = sel_ders
+        form.unite.data = sel_unite
+        form.icerik.data = sel_icerik
+
+    return sel_sinif, sel_ders, sel_unite, sel_icerik
+
+
+def _next_video_sira(icerik_id, is_short=False):
+    """Seçili içerik için sıradaki boş sıra numarasını (max + 1) hesaplar."""
+    if not icerik_id or icerik_id <= 0:
+        return 1
+    q = db.session.query(func.max(VideoIcerik.sira)).filter(VideoIcerik.icerik_id == icerik_id)
+    if is_short:
+        q = q.filter(VideoIcerik.video_url.ilike('%/shorts/%'))
+    else:
+        q = q.filter(~VideoIcerik.video_url.ilike('%/shorts/%'))
+    max_sira = q.scalar()
+    return (max_sira + 1) if max_sira is not None else 1
+
+
 @app.route('/ders_notu_ekle', methods=['GET', 'POST'])
 @admin_required
 def add_ders_notu():
     """Admin - Ders Notu Ekleme - Güvenli"""
     try:
         form = DersNotuForm()
-
-        # ✅ Başlangıç seçeneklerini güvenli şekilde ayarla
-        try:
-            siniflar = Sinif.query.order_by(Sinif.sinif).all()
-            form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
-        except Exception as e:
-            app.logger.error(f"Sınıf seçenekleri yükleme hatası: {str(e)}")
-            form.sinif.choices = [(0, 'Sınıf Seçiniz')]
-            
-        form.ders.choices = [(0, 'Önce Sınıf Seçiniz')]
-        form.unite.choices = [(0, 'Önce Ders Seçiniz')]
-        form.icerik.choices = [(0, 'Önce Ünite Seçiniz')]
-
-        if request.method == 'POST':
-            # ✅ POST isteğinde seçili değerlere göre choices'ları güvenli güncelle
-            sinif_id = SecurityService.sanitize_input(str(form.sinif.data), 10) if form.sinif.data else None
-            ders_id = SecurityService.sanitize_input(str(form.ders.data), 10) if form.ders.data else None
-            unite_id = SecurityService.sanitize_input(str(form.unite.data), 10) if form.unite.data else None
-
-            # ✅ Sınıf seçimi güvenli kontrolü
-            if sinif_id and sinif_id.isdigit():
-                try:
-                    dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
-                    form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
-                except Exception as e:
-                    app.logger.error(f"Ders seçenekleri yükleme hatası: {str(e)}")
-                    form.ders.choices = [(0, 'Ders Seçiniz')]
-
-            # ✅ Ders seçimi güvenli kontrolü
-            if ders_id and ders_id.isdigit():
-                try:
-                    uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
-                    form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
-                except Exception as e:
-                    app.logger.error(f"Ünite seçenekleri yükleme hatası: {str(e)}")
-                    form.unite.choices = [(0, 'Ünite Seçiniz')]
-
-            # ✅ Ünite seçimi güvenli kontrolü
-            if unite_id and unite_id.isdigit():
-                try:
-                    icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
-                    form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
-                except Exception as e:
-                    app.logger.error(f"İçerik seçenekleri yükleme hatası: {str(e)}")
-                    form.icerik.choices = [(0, 'İçerik Seçiniz')]
+        _populate_curriculum_form(form, is_post=(request.method == 'POST'))
 
         if form.validate_on_submit():
             try:
@@ -7226,51 +7614,9 @@ def video_ekle():
     """Admin - Video Ekleme - Güvenli"""
     try:
         form = VideoForm()
-
-        # ✅ Başlangıç seçeneklerini güvenli şekilde ayarla
-        try:
-            siniflar = Sinif.query.order_by(Sinif.sinif).all()
-            form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
-        except Exception as e:
-            app.logger.error(f"Sınıf seçenekleri yükleme hatası: {str(e)}")
-            form.sinif.choices = [(0, 'Sınıf Seçiniz')]
-            
-        form.ders.choices = [(0, 'Önce Sınıf Seçiniz')]
-        form.unite.choices = [(0, 'Önce Ders Seçiniz')]
-        form.icerik.choices = [(0, 'Önce Ünite Seçiniz')]
-
-        if request.method == 'POST':
-            # ✅ POST isteğinde seçili değerlere göre choices'ları güvenli güncelle
-            sinif_id = SecurityService.sanitize_input(str(form.sinif.data), 10) if form.sinif.data else None
-            ders_id = SecurityService.sanitize_input(str(form.ders.data), 10) if form.ders.data else None
-            unite_id = SecurityService.sanitize_input(str(form.unite.data), 10) if form.unite.data else None
-
-            # ✅ Sınıf seçimi güvenli kontrolü
-            if sinif_id and sinif_id.isdigit():
-                try:
-                    dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
-                    form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
-                except Exception as e:
-                    app.logger.error(f"Ders seçenekleri yükleme hatası: {str(e)}")
-                    form.ders.choices = [(0, 'Ders Seçiniz')]
-
-            # ✅ Ders seçimi güvenli kontrolü
-            if ders_id and ders_id.isdigit():
-                try:
-                    uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
-                    form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
-                except Exception as e:
-                    app.logger.error(f"Ünite seçenekleri yükleme hatası: {str(e)}")
-                    form.unite.choices = [(0, 'Ünite Seçiniz')]
-
-            # ✅ Ünite seçimi güvenli kontrolü
-            if unite_id and unite_id.isdigit():
-                try:
-                    icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
-                    form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
-                except Exception as e:
-                    app.logger.error(f"İçerik seçenekleri yükleme hatası: {str(e)}")
-                    form.icerik.choices = [(0, 'İçerik Seçiniz')]
+        _, _, _, pre_icerik_id = _populate_curriculum_form(form, is_post=(request.method == 'POST'))
+        if request.method == 'GET' and pre_icerik_id > 0:
+            form.sira.data = _next_video_sira(pre_icerik_id, is_short=False)
 
         if form.validate_on_submit():
             try:
@@ -7301,6 +7647,11 @@ def video_ekle():
                     flash('Seçilen içerik bulunamadı.', 'danger')
                     return redirect(request.url)
                 
+                # ✅ Shorts linki girildiyse ayrı Shorts ekranına yönlendir
+                if '/shorts/' in video_url.lower():
+                    flash('YouTube Shorts videoları için lütfen "Shorts Ekleme" bölümünü kullanınız.', 'warning')
+                    return redirect(request.url)
+
                 # ✅ Video URL format kontrolü (YouTube, Vimeo vb.)
                 import re
                 valid_patterns = [
@@ -7325,10 +7676,11 @@ def video_ekle():
                     flash('Geçerli bir sıra numarası giriniz.', 'warning')
                     return redirect(request.url)
                 
-                # ✅ Aynı içerikte aynı sırada video var mı kontrolü
-                existing_video = VideoIcerik.query.filter_by(
-                    icerik_id=icerik_id,
-                    sira=sira
+                # ✅ Aynı içerikte aynı sırada normal video var mı kontrolü (Shorts'lar ayrı sıralanır)
+                existing_video = VideoIcerik.query.filter(
+                    VideoIcerik.icerik_id == icerik_id,
+                    VideoIcerik.sira == sira,
+                    ~VideoIcerik.video_url.ilike('%/shorts/%')
                 ).first()
                 if existing_video:
                     flash(f'Bu içerikte {sira} sıra numarasında zaten bir video bulunuyor.', 'warning')
@@ -7403,8 +7755,10 @@ def list_videolar():
     unite_id = request.args.get('unite_id', type=int)
     icerik_id = request.args.get('icerik_id', type=int)
     
-    # Base query - İlişkileri tek seferde yükle
-    query = VideoIcerik.query.join(VideoIcerik.icerik).join(Icerik.unite).join(Unite.ders).join(Ders.sinif)
+    # Base query - İlişkileri tek seferde yükle (sadece normal videolar, Shorts hariç)
+    query = VideoIcerik.query.join(VideoIcerik.icerik).join(Icerik.unite).join(Unite.ders).join(Ders.sinif).filter(
+        ~VideoIcerik.video_url.ilike('%/shorts/%')
+    )
     
     # Filtreleri uygula
     if sinif_id:
@@ -7570,6 +7924,11 @@ def edit_video(id):
                     flash('Seçilen içerik bulunamadı.', 'danger')
                     return redirect(url_for('edit_video', id=id))
                 
+                # ✅ Shorts linki girildiyse uyar
+                if '/shorts/' in new_video_url.lower():
+                    flash('YouTube Shorts videoları için lütfen "Shorts Listesi" bölümünü kullanınız.', 'warning')
+                    return redirect(url_for('edit_video', id=id))
+
                 # ✅ Video URL format kontrolü (YouTube, Vimeo vb.)
                 import re
                 valid_patterns = [
@@ -7594,12 +7953,13 @@ def edit_video(id):
                     flash('Geçerli bir sıra numarası giriniz.', 'warning')
                     return redirect(url_for('edit_video', id=id))
                 
-                # ✅ Aynı içerikte aynı sırada başka video var mı kontrolü
+                # ✅ Aynı içerikte aynı sırada başka normal video var mı kontrolü
                 if new_icerik_id != video.icerik_id or new_sira != video.sira:
                     existing_video = VideoIcerik.query.filter(
                         VideoIcerik.icerik_id == new_icerik_id,
                         VideoIcerik.sira == new_sira,
-                        VideoIcerik.id != id
+                        VideoIcerik.id != id,
+                        ~VideoIcerik.video_url.ilike('%/shorts/%')
                     ).first()
                     if existing_video:
                         flash(f'Bu içerikte {new_sira} sıra numarasında zaten başka bir video bulunuyor.', 'warning')
@@ -7655,6 +8015,293 @@ def edit_video(id):
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
         return redirect(url_for('list_videolar'))
+
+
+# ==========================================
+# YOUTUBE SHORTS YÖNETİMİ (AYRI ALAN - MEVCUT video_icerik TABLOSU)
+# ==========================================
+
+SHORTS_URL_PATTERN = r'^(https?://)?(www\.|m\.)?youtube\.com/shorts/[a-zA-Z0-9_-]+'
+
+
+@app.route('/shorts_ekle', methods=['GET', 'POST'])
+@admin_required
+def shorts_ekle():
+    """Admin - YouTube Shorts Ekleme"""
+    try:
+        form = VideoForm()
+        _, _, _, pre_icerik_id = _populate_curriculum_form(form, is_post=(request.method == 'POST'))
+        if request.method == 'GET' and pre_icerik_id > 0:
+            form.sira.data = _next_video_sira(pre_icerik_id, is_short=True)
+
+        if form.validate_on_submit():
+            try:
+                video_url = SecurityService.sanitize_input(form.video_url.data, 500)
+                video_title = SecurityService.sanitize_input(form.video_title.data, 200)
+                icerik_id = form.icerik.data
+                sira = form.sira.data
+
+                if not video_url or not re.search(SHORTS_URL_PATTERN, video_url.strip(), re.IGNORECASE):
+                    flash('Lütfen geçerli bir YouTube Shorts linki giriniz. (Örn: https://www.youtube.com/shorts/VIDEO_ID)', 'warning')
+                    return redirect(request.url)
+
+                if not video_title or len(video_title.strip()) < 3:
+                    flash('Shorts başlığı en az 3 karakter olmalıdır.', 'warning')
+                    return redirect(request.url)
+
+                if not icerik_id or icerik_id <= 0 or not Icerik.query.get(icerik_id):
+                    flash('Lütfen geçerli bir içerik seçiniz.', 'warning')
+                    return redirect(request.url)
+
+                if sira is None or sira < 0:
+                    flash('Geçerli bir sıra numarası giriniz.', 'warning')
+                    return redirect(request.url)
+
+                existing_short = VideoIcerik.query.filter(
+                    VideoIcerik.icerik_id == icerik_id,
+                    VideoIcerik.sira == sira,
+                    VideoIcerik.video_url.ilike('%/shorts/%')
+                ).first()
+                if existing_short:
+                    flash(f'Bu içerikte {sira} sıra numarasında zaten bir Shorts videosu bulunuyor.', 'warning')
+                    return redirect(request.url)
+
+                short_video = VideoIcerik(
+                    icerik_id=icerik_id,
+                    video_url=video_url.strip(),
+                    video_title=video_title.strip(),
+                    sira=sira,
+                    aktif=True,
+                    eklenme_tarihi=datetime.utcnow()
+                )
+                db.session.add(short_video)
+                db.session.commit()
+
+                app.logger.info(f"Admin {current_user.id} added Shorts - Title: {video_title}, Content: {icerik_id}, Order: {sira}")
+                flash('YouTube Shorts başarıyla eklendi!', 'success')
+                return redirect(url_for('shorts_ekle'))
+
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"Shorts adding error: {str(e)}")
+                app.logger.error(traceback.format_exc())
+                flash('Shorts eklenirken bir hata oluştu. Lütfen tekrar deneyiniz.', 'danger')
+                return redirect(request.url)
+
+        if form.errors:
+            for field, errors in form.errors.items():
+                for error in errors:
+                    flash(f'{field}: {error}', 'danger')
+
+        return render_template('shorts_ekle.html', form=form, title='Shorts Ekleme')
+
+    except Exception as e:
+        app.logger.error(f"Add shorts page error: {str(e)}")
+        app.logger.error(traceback.format_exc())
+        flash('Sayfa yüklenirken hata oluştu.', 'danger')
+        return redirect(url_for('admin'))
+
+
+@app.route('/shorts')
+@admin_required
+def list_shorts():
+    """Admin - YouTube Shorts Listesi"""
+    form = VideoForm()
+    page = request.args.get('page', 1, type=int)
+    per_page = 10
+
+    sinif_id = request.args.get('sinif_id', type=int)
+    ders_id = request.args.get('ders_id', type=int)
+    unite_id = request.args.get('unite_id', type=int)
+    icerik_id = request.args.get('icerik_id', type=int)
+
+    query = VideoIcerik.query.join(VideoIcerik.icerik).join(Icerik.unite).join(Unite.ders).join(Ders.sinif).filter(
+        VideoIcerik.video_url.ilike('%/shorts/%')
+    )
+
+    if sinif_id:
+        query = query.filter(Sinif.id == sinif_id)
+    if ders_id:
+        query = query.filter(Ders.id == ders_id)
+    if unite_id:
+        query = query.filter(Unite.id == unite_id)
+    if icerik_id:
+        query = query.filter(VideoIcerik.icerik_id == icerik_id)
+
+    query = query.order_by(VideoIcerik.sira.asc())
+
+    try:
+        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        shorts_list = pagination.items
+
+        siniflar = Sinif.query.order_by(Sinif.sinif).all()
+        dersler = Ders.query.filter_by(sinif_id=sinif_id).all() if sinif_id else []
+        uniteler = Unite.query.filter_by(ders_id=ders_id).all() if ders_id else []
+        icerikler = Icerik.query.filter_by(unite_id=unite_id).all() if unite_id else []
+
+        return render_template(
+            'list_shorts.html',
+            form=form,
+            shorts_list=shorts_list,
+            pagination=pagination,
+            siniflar=siniflar,
+            dersler=dersler,
+            uniteler=uniteler,
+            icerikler=icerikler,
+            sinif_id=sinif_id,
+            ders_id=ders_id,
+            unite_id=unite_id,
+            icerik_id=icerik_id
+        )
+    except Exception as e:
+        app.logger.error(f'Shorts listeleme hatası: {str(e)}')
+        flash('Shorts videoları listelenirken bir hata oluştu.', 'danger')
+        return redirect(url_for('admin'))
+
+
+@app.route('/shorts_edit/<int:id>', methods=['GET', 'POST'])
+@admin_required
+def edit_shorts(id):
+    """Admin - YouTube Shorts Düzenleme"""
+    try:
+        if id <= 0:
+            flash('Geçersiz Shorts ID.', 'danger')
+            return redirect(url_for('list_shorts'))
+
+        video = VideoIcerik.query.get_or_404(id)
+        if not video.is_short:
+            flash('Bu kayıt bir YouTube Shorts değil; normal video düzenleme sayfasına yönlendirildiniz.', 'info')
+            return redirect(url_for('edit_video', id=id))
+
+        form = VideoEditForm()
+
+        try:
+            icerik = Icerik.query.get(video.icerik_id)
+            unite = Unite.query.get(icerik.unite_id)
+            ders = Ders.query.get(unite.ders_id)
+            sinif = Sinif.query.get(ders.sinif_id)
+        except Exception as e:
+            app.logger.error(f"Shorts related data loading error: {str(e)}")
+            flash('İlişkili veriler yüklenirken hata oluştu.', 'danger')
+            return redirect(url_for('list_shorts'))
+
+        siniflar = Sinif.query.order_by(Sinif.sinif).all()
+        form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
+
+        if request.method == 'POST':
+            sinif_id = SecurityService.sanitize_input(str(form.sinif.data), 10) if form.sinif.data else None
+            ders_id = SecurityService.sanitize_input(str(form.ders.data), 10) if form.ders.data else None
+            unite_id = SecurityService.sanitize_input(str(form.unite.data), 10) if form.unite.data else None
+
+            if sinif_id and sinif_id.isdigit() and int(sinif_id) > 0:
+                dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
+                form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
+            else:
+                form.ders.choices = [(0, 'Ders Seçiniz')]
+
+            if ders_id and ders_id.isdigit() and int(ders_id) > 0:
+                uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
+                form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
+            else:
+                form.unite.choices = [(0, 'Ünite Seçiniz')]
+
+            if unite_id and unite_id.isdigit() and int(unite_id) > 0:
+                icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
+                form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
+            else:
+                form.icerik.choices = [(0, 'İçerik Seçiniz')]
+        else:
+            dersler = Ders.query.filter_by(sinif_id=sinif.id).all()
+            form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
+
+            uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+            form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
+
+            icerikler = Icerik.query.filter_by(unite_id=unite.id).all()
+            form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
+
+            form.sinif.data = sinif.id
+            form.ders.data = ders.id
+            form.unite.data = unite.id
+            form.icerik.data = video.icerik_id
+            form.video_url.data = video.video_url
+            form.video_title.data = video.video_title
+            form.sira.data = video.sira
+
+        if form.validate_on_submit():
+            try:
+                new_video_url = SecurityService.sanitize_input(form.video_url.data, 500)
+                new_video_title = SecurityService.sanitize_input(form.video_title.data, 200)
+                new_icerik_id = form.icerik.data
+                new_sira = form.sira.data
+
+                if not new_video_url or not re.search(SHORTS_URL_PATTERN, new_video_url.strip(), re.IGNORECASE):
+                    flash('Lütfen geçerli bir YouTube Shorts linki giriniz. (Örn: https://www.youtube.com/shorts/VIDEO_ID)', 'warning')
+                    return redirect(url_for('edit_shorts', id=id))
+
+                if not new_video_title or len(new_video_title.strip()) < 3:
+                    flash('Shorts başlığı en az 3 karakter olmalıdır.', 'warning')
+                    return redirect(url_for('edit_shorts', id=id))
+
+                if not new_icerik_id or new_icerik_id <= 0 or not Icerik.query.get(new_icerik_id):
+                    flash('Lütfen geçerli bir içerik seçiniz.', 'warning')
+                    return redirect(url_for('edit_shorts', id=id))
+
+                if new_sira is None or new_sira < 0:
+                    flash('Geçerli bir sıra numarası giriniz.', 'warning')
+                    return redirect(url_for('edit_shorts', id=id))
+
+                if new_icerik_id != video.icerik_id or new_sira != video.sira:
+                    existing_short = VideoIcerik.query.filter(
+                        VideoIcerik.icerik_id == new_icerik_id,
+                        VideoIcerik.sira == new_sira,
+                        VideoIcerik.id != id,
+                        VideoIcerik.video_url.ilike('%/shorts/%')
+                    ).first()
+                    if existing_short:
+                        flash(f'Bu içerikte {new_sira} sıra numarasında zaten başka bir Shorts videosu bulunuyor.', 'warning')
+                        return redirect(url_for('edit_shorts', id=id))
+
+                video.icerik_id = new_icerik_id
+                video.video_url = new_video_url.strip()
+                video.video_title = new_video_title.strip()
+                video.sira = new_sira
+                db.session.commit()
+
+                app.logger.info(f"Admin {current_user.id} updated Shorts {id}")
+                flash('YouTube Shorts başarıyla güncellendi!', 'success')
+                return redirect(url_for('list_shorts'))
+
+            except Exception as e:
+                db.session.rollback()
+                app.logger.error(f"Shorts update error: {str(e)}")
+                app.logger.error(traceback.format_exc())
+                flash('Shorts güncellenirken bir hata oluştu.', 'danger')
+                return redirect(url_for('edit_shorts', id=id))
+
+        if form.errors:
+            for field, errors in form.errors.items():
+                for error in errors:
+                    flash(f'{field}: {error}', 'danger')
+
+        return render_template('edit_shorts.html', form=form, video=video, title='Shorts Düzenle')
+
+    except Exception as e:
+        app.logger.error(f"Edit shorts page error: {str(e)}")
+        app.logger.error(traceback.format_exc())
+        flash('Sayfa yüklenirken hata oluştu.', 'danger')
+        return redirect(url_for('list_shorts'))
+
+
+@app.route('/shorts_delete/<int:id>', methods=['POST'])
+@admin_required
+def delete_shorts(id):
+    """Admin - YouTube Shorts Silme"""
+    video = VideoIcerik.query.get_or_404(id)
+    db.session.delete(video)
+    db.session.commit()
+    flash('YouTube Shorts başarıyla silindi.', 'success')
+    return redirect(url_for('list_shorts'))
 
 
 

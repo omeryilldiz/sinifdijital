@@ -1,0 +1,75 @@
+{# Birleşik Google Consent Mode v2 + GA4 İzleme Katmanı (Public + Dashboard) #}
+{% set _is_admin_user = current_user.is_authenticated and current_user.role in ('admin', 'super_admin') %}
+{% set _ga_enabled = (config.GA_MEASUREMENT_ID and not _is_admin_user) %}
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+
+    // Consent Mode v2 — Kayıtlı çerez tercihini gtag('config') öncesinde senkron uygula (race condition önleme)
+    (function() {
+        var consentState = {
+            'ad_storage':              'denied',
+            'analytics_storage':       'denied',
+            'functionality_storage':   'denied',
+            'personalization_storage': 'denied',
+            'ad_user_data':            'denied',
+            'ad_personalization':      'denied',
+            'wait_for_update':         500
+        };
+        try {
+            var stored = localStorage.getItem('cookieConsent');
+            if (stored) {
+                var c = JSON.parse(stored);
+                if (c && typeof c === 'object' && c.version) {
+                    consentState = {
+                        'ad_storage':              c.advertising ? 'granted' : 'denied',
+                        'analytics_storage':       c.analytics   ? 'granted' : 'denied',
+                        'functionality_storage':   c.functional  ? 'granted' : 'denied',
+                        'personalization_storage': c.advertising ? 'granted' : 'denied',
+                        'ad_user_data':            c.advertising ? 'granted' : 'denied',
+                        'ad_personalization':      c.advertising ? 'granted' : 'denied'
+                    };
+                }
+            }
+        } catch (e) {}
+        gtag('consent', 'default', consentState);
+    })();
+
+    // Güvenli özel olay yardımcı fonksiyonu (tüm şablonlardan çağrılabilir)
+    window.sfTrackEvent = function(eventName, params) {
+        {% if _ga_enabled %}
+        if (typeof gtag === 'function' && eventName) {
+            try {
+                gtag('event', eventName, params || {});
+            } catch (e) {}
+        }
+        {% endif %}
+    };
+</script>
+{% if _ga_enabled %}
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ config.GA_MEASUREMENT_ID }}"></script>
+<script>
+    gtag('js', new Date());
+    (function() {
+        var gaConfig = {};
+        {% if current_user.is_authenticated %}
+        gaConfig.user_id = {{ ('u_' ~ current_user.id)|tojson }};
+        gtag('set', 'user_properties', {
+            user_role: {{ (current_user.role or 'user')|tojson }},
+            class_level: {{ (current_user.class_no or 'unspecified')|string|tojson }},
+            profile_completed: {{ ('yes' if current_user.profile_completed else 'no')|tojson }}
+        });
+        {% else %}
+        gtag('set', 'user_properties', {
+            user_role: 'guest'
+        });
+        {% endif %}
+        gtag('config', {{ config.GA_MEASUREMENT_ID|tojson }}, gaConfig);
+
+        {% set _pending_events = pop_ga_events() %}
+        {% for _ev in _pending_events %}
+        gtag('event', {{ _ev.name|tojson }}, {{ (_ev.params or {})|tojson }});
+        {% endfor %}
+    })();
+</script>
+{% endif %}

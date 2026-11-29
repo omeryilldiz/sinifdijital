@@ -271,6 +271,23 @@
 {% endif %}
 
 <script>
+// Test tamamlama olayını GA4'e gönder
+if (typeof window.sfTrackEvent === 'function') {
+    var _totalQ = {{ (toplam_soru or 0)|int }};
+    var _correctQ = {{ (dogru_sayisi or 0)|int }};
+    var _wrongQ = {{ (yanlis_sayisi or 0)|int }};
+    var _emptyQ = {{ (bos_sayisi or 0)|int }};
+    window.sfTrackEvent('quiz_complete', {
+        total_questions: _totalQ,
+        correct_count: _correctQ,
+        wrong_count: _wrongQ,
+        empty_count: _emptyQ,
+        score_percent: _totalQ > 0 ? Math.round((_correctQ / _totalQ) * 1000) / 10 : 0,
+        duration_seconds: {{ (toplam_sure or 0)|int }},
+        points_earned: {{ (toplam_puan or 0)|int }}
+    });
+}
+
 // Modal açıldığında data-src → src swap (lazy loading)
 document.addEventListener('show.bs.modal', function(event) {
     event.target.querySelectorAll('img[data-src]').forEach(function(img) {

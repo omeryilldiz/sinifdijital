@@ -1,0 +1,161 @@
+{% extends "admin_layout.html" %}
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-lightning-charge-fill me-2"></i>Shorts Düzenle
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+
+                        <div class="row mb-4">
+                            <div class="col-md-3 mb-3">
+                                {{ form.sinif.label(class="form-label") }}
+                                {{ form.sinif(class="form-select") }}
+                                {% if form.sinif.errors %}
+                                    {% for error in form.sinif.errors %}
+                                        <div class="invalid-feedback d-block">{{ error }}</div>
+                                    {% endfor %}
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-3 mb-3">
+                                {{ form.ders.label(class="form-label") }}
+                                {{ form.ders(class="form-select") }}
+                                {% if form.ders.errors %}
+                                    {% for error in form.ders.errors %}
+                                        <div class="invalid-feedback d-block">{{ error }}</div>
+                                    {% endfor %}
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-3 mb-3">
+                                {{ form.unite.label(class="form-label") }}
+                                {{ form.unite(class="form-select") }}
+                                {% if form.unite.errors %}
+                                    {% for error in form.unite.errors %}
+                                        <div class="invalid-feedback d-block">{{ error }}</div>
+                                    {% endfor %}
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-3 mb-3">
+                                {{ form.icerik.label(class="form-label") }}
+                                {{ form.icerik(class="form-select") }}
+                                {% if form.icerik.errors %}
+                                    {% for error in form.icerik.errors %}
+                                        <div class="invalid-feedback d-block">{{ error }}</div>
+                                    {% endfor %}
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="video_url" class="form-label">YouTube Shorts URL</label>
+                            {{ form.video_url(class="form-control") }}
+                            {% if form.video_url.errors %}
+                                {% for error in form.video_url.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            {% endif %}
+                            <small class="text-muted">Örnek: https://www.youtube.com/shorts/VIDEO_ID</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="video_title" class="form-label">Shorts Başlığı</label>
+                            {{ form.video_title(class="form-control") }}
+                            {% if form.video_title.errors %}
+                                {% for error in form.video_title.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.sira.label(class="form-label") }}
+                            {{ form.sira(class="form-control", type="number", min="0") }}
+                            {% if form.sira.errors %}
+                                {% for error in form.sira.errors %}
+                                    <div class="invalid-feedback d-block">{{ error }}</div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+
+                        <!-- 9:16 Dikey Önizleme -->
+                        <div class="mb-4">
+                            <label class="form-label d-block">Shorts Önizleme (9:16)</label>
+                            <div style="width: 220px; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #0f172a; border: 1px solid #cbd5e1;">
+                                <iframe id="shorts-edit-iframe"
+                                        src="{{ video.embed_url }}"
+                                        title="YouTube Shorts"
+                                        style="width: 100%; height: 100%; border: 0;"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowfullscreen>
+                                </iframe>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            {{ form.submit(class="btn btn-primary") }}
+                            <a href="{{ url_for('list_shorts') }}" class="btn btn-secondary">İptal</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('sinif').addEventListener('change', function() {
+    fetch('/get_dersler/' + this.value)
+        .then(response => response.json())
+        .then(data => {
+            let dersSelect = document.getElementById('ders');
+            dersSelect.innerHTML = '<option value="0">Ders Seçiniz</option>';
+            data.forEach(ders => {
+                dersSelect.innerHTML += `<option value="${ders.id}">${ders.ders_adi}</option>`;
+            });
+            document.getElementById('unite').innerHTML = '<option value="0">Önce Ders Seçiniz</option>';
+            document.getElementById('icerik').innerHTML = '<option value="0">Önce Ünite Seçiniz</option>';
+        });
+});
+
+document.getElementById('ders').addEventListener('change', function() {
+    fetch('/get_uniteler/' + this.value)
+        .then(response => response.json())
+        .then(data => {
+            let uniteSelect = document.getElementById('unite');
+            uniteSelect.innerHTML = '<option value="0">Ünite Seçiniz</option>';
+            data.forEach(unite => {
+                uniteSelect.innerHTML += `<option value="${unite.id}">${unite.unite}</option>`;
+            });
+            document.getElementById('icerik').innerHTML = '<option value="0">Önce Ünite Seçiniz</option>';
+        });
+});
+
+document.getElementById('unite').addEventListener('change', function() {
+    fetch('/get_icerikler/' + this.value)
+        .then(response => response.json())
+        .then(data => {
+            let icerikSelect = document.getElementById('icerik');
+            icerikSelect.innerHTML = '<option value="0">İçerik Seçiniz</option>';
+            data.forEach(icerik => {
+                icerikSelect.innerHTML += `<option value="${icerik.id}">${icerik.baslik}</option>`;
+            });
+        });
+});
+
+document.getElementById('video_url').addEventListener('input', function() {
+    const match = this.value.trim().match(/youtube\.com\/shorts\/([a-zA-Z0-9_-]+)/i);
+    if (match && match[1]) {
+        document.getElementById('shorts-edit-iframe').src = `https://www.youtube.com/embed/${match[1]}`;
+    }
+});
+</script>
+{% endblock %}

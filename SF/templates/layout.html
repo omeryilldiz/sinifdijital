@@ -3,30 +3,7 @@
 <html lang="tr">
 
 <head>
-    <!-- Google Consent Mode v2 — Tüm storage varsayılan olarak denied (KVKK/GDPR) -->
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('consent', 'default', {
-            'ad_storage':             'denied',
-            'analytics_storage':      'denied',
-            'functionality_storage':  'denied',
-            'personalization_storage':'denied',
-            'ad_user_data':           'denied',
-            'ad_personalization':     'denied',
-            'wait_for_update':        500
-        });
-    </script>
-    <!-- Google Analytics 4 (GA4) - Consent Mode v2 ile uyumlu -->
-    {% if config.GA_MEASUREMENT_ID %}
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ config.GA_MEASUREMENT_ID }}"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', '{{ config.GA_MEASUREMENT_ID }}');
-    </script>
-    {% endif %}
+    {% include 'partials/ga4_head.html' %}
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -69,14 +46,14 @@
     <meta name="yandex-verification" content="832436304069e6a5">
     
     <!-- Canonical URL -->
-    <link rel="canonical" href="{{ request.host_url.rstrip('/') }}{{ request.path }}">
+    <link rel="canonical" href="{{ canonical_base_url() }}{{ request.path }}">
     
     <!-- Open Graph (Social Media) -->
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
     <meta property="og:title" content="{% block og_title %}{% if title %}{{ title }} - {% endif %}Sınıf Dijital{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Sınıf Dijital - Tüm dersler, konular ve içerikler için öğrenci tarafından hazırlanmış çalışma kaynakları.{% endblock %}">
-    <meta property="og:url" content="{{ request.base_url }}">
-    <meta property="og:image" content="{{ request.host_url.rstrip('/') }}/static/og-image.jpg">
+    <meta property="og:url" content="{{ canonical_base_url() }}{{ request.path }}">
+    <meta property="og:image" content="{{ canonical_base_url() }}/static/og-image.jpg">
     <meta property="og:site_name" content="Sınıf Dijital">
     <meta property="og:locale" content="tr_TR">
     
@@ -84,7 +61,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{% block twitter_title %}{% if title %}{{ title }} - {% endif %}Sınıf Dijital{% endblock %}">
     <meta name="twitter:description" content="{% block twitter_description %}Sınıf Dijital - Tüm dersler, konular ve içerikler için öğrenci tarafından hazırlanmış çalışma kaynakları.{% endblock %}">
-    <meta name="twitter:image" content="{{ request.host_url.rstrip('/') }}/static/og-image.jpg">
+    <meta name="twitter:image" content="{{ canonical_base_url() }}/static/og-image.jpg">
     
     <!-- Additional SEO -->
     <meta name="mobile-web-app-capable" content="yes">
@@ -296,11 +273,13 @@
             left: 0;
             width: var(--sidebar-w);
             height: calc(100vh - var(--top-offset));
-            background: var(--bg-color);
-            border-right: 1px solid var(--primary-color);
+            background: #f8fafc;
+            border-right: 1px solid #e2e8f0;
             overflow-y: auto;
-            padding: 6px 6px 30px;
+            padding: 0;
             z-index: 1030;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 69, 124, 0.25) transparent;
         }
 
         .content-main {
@@ -605,7 +584,7 @@
             <div class="sinif-scroll" id="sinif-scroll-alani">
                 <ul class="sinif-liste" id="sinif-liste">
                     {% for sinif in siniflar %}
-                    <li class="sinif-oge"></li>
+                    <li class="sinif-oge">
                         <a href="{{ url_for('sinif', slug=sinif.slug) }}"
                             class="sinif-link{% if sinif.id == active_sinif %} aktif{% endif %}" {% if
                             sinif.id==active_sinif %}aria-current="page" {% endif %}>
@@ -676,7 +655,10 @@
                 sidebar.classList.add('show');
                 overlay.classList.add('show');
                 document.body.style.overflow = 'hidden';
-                if (sidebarToggle) sidebarToggle.innerHTML = '<i class="bi bi-list"></i>';
+                if (sidebarToggle) {
+                    sidebarToggle.innerHTML = '<i class="bi bi-x-lg"></i>';
+                    sidebarToggle.setAttribute('aria-expanded', 'true');
+                }
             }
 
             function closeSidebar() {
@@ -684,7 +666,10 @@
                 sidebar.classList.remove('show');
                 overlay.classList.remove('show');
                 document.body.style.overflow = '';
-                if (sidebarToggle) sidebarToggle.innerHTML = '<i class="bi bi-x"></i>';
+                if (sidebarToggle) {
+                    sidebarToggle.innerHTML = '<i class="bi bi-list"></i>';
+                    sidebarToggle.setAttribute('aria-expanded', 'false');
+                }
             }
 
             function toggleSidebar() {

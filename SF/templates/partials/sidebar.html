@@ -1,76 +1,191 @@
 <style>
-  .sidebar{
-    height:100vh;
-    background:#f5f5f5;
-    padding:6px 6px 30px;
-    border-right:1px solid #e1e1e1;
-    max-width:250px;
-    font-size:.8rem;
+  .sidebar {
+    min-height: 100%;
+    background: #f8fafc;
+    padding: 12px 10px 32px;
+    width: 100%;
+    font-size: 0.8rem;
   }
-  .sidebar h4{
-    font-size:.68rem;
-    text-transform:uppercase;
-    letter-spacing:.5px;
-    margin:14px 0 6px;
-    color:#555;
-    padding:0 4px;
+
+  .sidebar-unit {
+    margin-bottom: 14px;
   }
-  .content-list{list-style:none;margin:0 0 10px;padding:0}
-  .content-list li{margin:0 0 4px}
-  .icerik-link{
-    display:block;
-    padding:8px 10px 8px 14px;
-    background:#fff;
-    text-decoration:none;
-    color:#222;
-    line-height:1.2;
-    font-weight:400;
-    font-size:.78rem;
-    border-left:5px solid #c9c9c9; /* Sadece SOL kenar */
-    border-radius:4px;
-    transition:.18s background,.18s color,.18s border-color,.18s transform;
+
+  .sidebar-unit-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px 5px;
+    margin-bottom: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748b;
   }
-  .icerik-link:hover{
-    background:#eef2f5;
+
+  .sidebar-unit.has-active .sidebar-unit-header {
+    color: var(--primary-color, #00457C);
   }
-  .icerik-link.read{
-    border-left-color:#28a745;
-    background:#f5fff7;
+
+  .sidebar-unit-title {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
   }
-  .icerik-link.active{
-    border-left-color:#0d6efd;
-    background:#e6f1ff;
-    color:#0d6efd;
-    font-weight:600;
+
+  .sidebar-unit-count {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #94a3b8;
+    flex-shrink: 0;
   }
-  .icerik-link.active.read{
-    border-left-color:#0d6efd; /* Aktif mavi öncelik */
+
+  .sidebar-unit-count.all-read {
+    color: #10b981;
+  }
+
+  .content-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .content-list li {
+    margin: 0 0 2px;
+  }
+
+  .icerik-link {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+    background: transparent;
+    text-decoration: none;
+    color: #334155;
+    line-height: 1.35;
+    font-weight: 400;
+    font-size: 0.79rem;
+    border-left: 3px solid #cbd5e1;
+    border-radius: 0 6px 6px 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .icerik-link:hover {
+    background: #eef2f6;
+    color: var(--primary-color, #00457C);
+    border-left-color: var(--accent-color, #00A5AD);
+  }
+
+  .icerik-link.read {
+    border-left-color: #10b981;
+    background: rgba(16, 185, 129, 0.07);
+    color: #1e293b;
+  }
+
+  .icerik-link.active {
+    border-left-color: var(--primary-color, #00457C);
+    background: rgba(0, 69, 124, 0.09);
+    color: var(--primary-color, #00457C);
+    font-weight: 600;
+  }
+
+  .icerik-read-check {
+    font-size: 0.75rem;
+    color: #10b981;
+    margin-top: 2px;
+    flex-shrink: 0;
+    display: none;
+  }
+
+  .icerik-link.read .icerik-read-check {
+    display: inline;
   }
 </style>
 
-<div class="sidebar">
+<div class="sidebar" id="curriculumSidebar">
   {% set read_ids = okundu_set if okundu_set is defined else [] %}
   {% if uniteler %}
-    {% for unite in uniteler %}
-      <h4>{{ unite.unite }}</h4>
-      <ul class="content-list">
-        {% for icerik in unite.icerikler %}
-          {% set is_read = icerik.id in read_ids %}
-          <li>
-            <a
-              href="{{ url_for('icerik',
-                sinif_slug=sinif.slug,
-                ders_slug=ders.slug,
-                unite_slug=unite.unite_slug,
-                icerik_slug=icerik.slug) }}"
-              class="icerik-link{% if icerik.id == active_icerik_id %} active{% endif %}{% if is_read %} read{% endif %}">
-              {{ icerik.baslik }}
-            </a>
-          </li>
-        {% endfor %}
-      </ul>
+    {% for unite_blk in uniteler %}
+      {% set ns = namespace(has_active=false, read_count=0, total_count=unite_blk.icerikler|length) %}
+      {% for ic in unite_blk.icerikler %}
+        {% if ic.id == active_icerik_id %}
+          {% set ns.has_active = true %}
+        {% endif %}
+        {% if ic.id in read_ids %}
+          {% set ns.read_count = ns.read_count + 1 %}
+        {% endif %}
+      {% endfor %}
+
+      <div class="sidebar-unit{% if ns.has_active %} has-active{% endif %}" data-unit-total="{{ ns.total_count }}" data-unit-read="{{ ns.read_count }}">
+        <div class="sidebar-unit-header">
+          <span class="sidebar-unit-title">{{ unite_blk.unite }}</span>
+          {% if current_user.is_authenticated %}
+          <span class="sidebar-unit-count{% if ns.total_count > 0 and ns.read_count == ns.total_count %} all-read{% endif %}">
+            {{ ns.read_count }}/{{ ns.total_count }}
+          </span>
+          {% endif %}
+        </div>
+        <ul class="content-list">
+          {% for icerik_item in unite_blk.icerikler %}
+            {% set is_read = icerik_item.id in read_ids %}
+            {% set is_active = icerik_item.id == active_icerik_id %}
+            <li>
+              <a href="{{ url_for('icerik',
+                  sinif_slug=sinif.slug,
+                  ders_slug=ders.slug,
+                  unite_slug=unite_blk.unite_slug,
+                  icerik_slug=icerik_item.slug) }}"
+                 data-sidebar-icerik-id="{{ icerik_item.id }}"
+                 class="icerik-link{% if is_active %} active{% endif %}{% if is_read %} read{% endif %}"
+                 {% if is_active %}aria-current="page"{% endif %}>
+                <span>{{ icerik_item.baslik }}</span>
+                <i class="bi bi-check2 icerik-read-check" aria-hidden="true"></i>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
     {% endfor %}
   {% else %}
-    <p style="padding:8px;color:#888;font-size:.75rem;">Veri yok.</p>
+    <p class="text-muted small p-2 mb-0">Bu ders için henüz içerik eklenmemiş.</p>
   {% endif %}
 </div>
+
+<script>
+(function() {
+  function scrollActiveSidebarItem() {
+    var activeLink = document.querySelector('#curriculumSidebar .icerik-link.active');
+    if (activeLink) {
+      activeLink.scrollIntoView({ block: 'center', behavior: 'auto' });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scrollActiveSidebarItem);
+  } else {
+    scrollActiveSidebarItem();
+  }
+
+  // İçerik okundu işaretlendiğinde sol menüyü sayfa yenilenmeden güncelle
+  window.markSidebarContentRead = function(icerikId) {
+    var link = document.querySelector('#curriculumSidebar .icerik-link[data-sidebar-icerik-id="' + icerikId + '"]');
+    if (!link || link.classList.contains('read')) return;
+    link.classList.add('read');
+    var unitEl = link.closest('.sidebar-unit');
+    if (unitEl) {
+      var readCount = parseInt(unitEl.getAttribute('data-unit-read') || '0', 10) + 1;
+      var totalCount = parseInt(unitEl.getAttribute('data-unit-total') || '0', 10);
+      unitEl.setAttribute('data-unit-read', String(readCount));
+      var badge = unitEl.querySelector('.sidebar-unit-count');
+      if (badge) {
+        badge.textContent = readCount + '/' + totalCount;
+        if (totalCount > 0 && readCount >= totalCount) {
+          badge.classList.add('all-read');
+        }
+      }
+    }
+  };
+})();
+</script>

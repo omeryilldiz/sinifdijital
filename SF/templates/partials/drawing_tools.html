@@ -1,0 +1,466 @@
+<style>
+  /* ========== SORU ÇİZİM ALANI ========== */
+  .drawing-surface {
+    position: relative;
+    border-radius: 12px;
+    transition: outline-color 0.2s ease;
+  }
+
+  .drawing-surface.drawing-active {
+    outline: 2px dashed rgba(0, 165, 173, 0.45);
+    outline-offset: 4px;
+  }
+
+  .sf-drawing-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 20;
+    pointer-events: none;
+    background: transparent;
+    border-radius: 10px;
+  }
+
+  .sf-drawing-canvas.active {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sf-drawing-canvas.active.mode-pen {
+    cursor: crosshair;
+  }
+
+  .sf-drawing-canvas.active.mode-highlighter {
+    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="rgba(250,204,21,0.45)" stroke="%23ca8a04" stroke-width="1.5"/></svg>') 11 11, crosshair;
+  }
+
+  .sf-drawing-canvas.active.mode-eraser {
+    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="rgba(239,68,68,0.18)" stroke="%23dc2626" stroke-width="1.8"/></svg>') 12 12, auto;
+  }
+
+  /* ========== YUVARLAK AÇ/KAPAT BUTONU (FAB) ========== */
+  .sf-drawing-fab {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, var(--primary-color, #00457C) 0%, var(--accent-color, #00A5AD) 100%);
+    color: #ffffff;
+    font-size: 1.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 1050;
+    box-shadow: 0 6px 20px rgba(0, 69, 124, 0.28);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+
+  .sf-drawing-fab:hover {
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 8px 24px rgba(0, 69, 124, 0.36);
+  }
+
+  .sf-drawing-fab.active {
+    background: var(--primary-color, #00457C);
+    box-shadow: 0 0 0 4px rgba(0, 165, 173, 0.3), 0 6px 20px rgba(0, 69, 124, 0.3);
+  }
+
+  /* ========== KOMPAKT DOCK + ÜSTE AÇILIR STİL MENÜSÜ ========== */
+  .sf-drawing-dock {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(18px);
+    z-index: 1049;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+  }
+
+  .sf-drawing-dock.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .sf-drawing-toolbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  }
+
+  .sf-dt-divider {
+    width: 1px;
+    height: 22px;
+    background: #e2e8f0;
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+
+  /* Birleşik Kalem / Stil Tetikleyici Butonu */
+  .sf-dt-style-btn {
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .sf-dt-style-btn:hover {
+    background: #eef6fa;
+    border-color: var(--accent-color, #00A5AD);
+    color: var(--primary-color, #00457C);
+  }
+
+  .sf-dt-style-btn.active {
+    background: rgba(0, 69, 124, 0.1);
+    border-color: rgba(0, 69, 124, 0.3);
+    color: var(--primary-color, #00457C);
+  }
+
+  .sf-dt-style-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.25);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .sf-dt-style-chevron {
+    font-size: 0.68rem;
+    opacity: 0.7;
+    transition: transform 0.18s ease;
+  }
+
+  .sf-dt-style-btn.popover-open .sf-dt-style-chevron {
+    transform: rotate(180deg);
+  }
+
+  .sf-dt-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .sf-dt-btn:hover:not(:disabled) {
+    background: #f1f5f9;
+    color: var(--primary-color, #00457C);
+  }
+
+  .sf-dt-btn[data-sf-tool="eraser"].active {
+    background: rgba(220, 38, 38, 0.12);
+    color: #dc2626;
+    border-color: rgba(220, 38, 38, 0.28);
+  }
+
+  .sf-dt-btn:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+
+  /* ========== ÜSTE AÇILAN STİL POPOVER MENÜSÜ ========== */
+  .sf-drawing-popover {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 0;
+    width: 232px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(8px) scale(0.97);
+    transform-origin: bottom left;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+  }
+
+  .sf-drawing-popover.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
+  .sf-pop-section + .sf-pop-section {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .sf-pop-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748b;
+    margin-bottom: 6px;
+  }
+
+  .sf-pop-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .sf-pop-mode-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 10px;
+    padding: 6px 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .sf-pop-mode-btn:hover {
+    background: #eef6fa;
+    border-color: var(--accent-color, #00A5AD);
+  }
+
+  .sf-pop-mode-btn.active {
+    background: rgba(0, 69, 124, 0.1);
+    border-color: var(--primary-color, #00457C);
+    color: var(--primary-color, #00457C);
+  }
+
+  .sf-pop-mode-btn[data-sf-tool="highlighter"].active {
+    background: rgba(250, 204, 21, 0.22);
+    border-color: #ca8a04;
+    color: #854d0e;
+  }
+
+  .sf-pop-colors {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .sf-dt-color {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px #cbd5e1;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .sf-dt-color:hover {
+    transform: scale(1.1);
+  }
+
+  .sf-dt-color.active {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 2px var(--primary-color, #00457C);
+  }
+
+  .sf-pop-sizes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .sf-dt-size {
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 0 6px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .sf-dt-size:hover {
+    background: #eef6fa;
+  }
+
+  .sf-dt-size.active {
+    background: rgba(0, 165, 173, 0.14);
+    border-color: var(--accent-color, #00A5AD);
+    color: var(--primary-color, #00457C);
+  }
+
+  .sf-dt-size-dot {
+    border-radius: 50%;
+    background: currentColor;
+    display: inline-block;
+  }
+
+  .sf-dt-size[data-sf-size="sm"] .sf-dt-size-dot { width: 4px; height: 4px; }
+  .sf-dt-size[data-sf-size="md"] .sf-dt-size-dot { width: 7px; height: 7px; }
+  .sf-dt-size[data-sf-size="lg"] .sf-dt-size-dot { width: 10px; height: 10px; }
+
+  @media (max-width: 768px) {
+    .sf-drawing-fab {
+      bottom: 14px;
+      right: 14px;
+      width: 48px;
+      height: 48px;
+      font-size: 1.15rem;
+    }
+
+    .sf-drawing-dock {
+      left: 12px;
+      bottom: 14px;
+      transform: translateY(18px);
+    }
+
+    .sf-drawing-dock.show {
+      transform: translateY(0);
+    }
+
+    .sf-drawing-toolbar {
+      padding: 5px 8px;
+      gap: 3px;
+    }
+
+    .sf-dt-style-btn {
+      height: 34px;
+      padding: 0 9px;
+    }
+
+    .sf-dt-btn {
+      width: 34px;
+      height: 34px;
+      font-size: 0.9rem;
+    }
+  }
+</style>
+
+<!-- Çizim Araçları Aç/Kapat (FAB) -->
+<button type="button" id="sfDrawingFab" class="sf-drawing-fab" title="Çizim Araçları (D)" aria-label="Çizim araçlarını aç veya kapat" aria-pressed="false">
+  <i class="bi bi-pencil-fill"></i>
+</button>
+
+<!-- Kompakt Yüzen Dock (Ana Çubuk + Üste Açılan Stil Menüsü) -->
+<div id="sfDrawingDock" class="sf-drawing-dock">
+  <!-- Üste Açılır Kalem / Renk / Kalınlık Menüsü -->
+  <div id="sfDrawingPopover" class="sf-drawing-popover" role="dialog" aria-label="Kalem ayarları">
+    <div class="sf-pop-section">
+      <div class="sf-pop-label">Kalem Türü</div>
+      <div class="sf-pop-modes">
+        <button type="button" class="sf-pop-mode-btn active" data-sf-tool="pen">
+          <i class="bi bi-pencil-fill"></i>Kalem
+        </button>
+        <button type="button" class="sf-pop-mode-btn" data-sf-tool="highlighter">
+          <i class="bi bi-highlighter"></i>Fosforlu
+        </button>
+      </div>
+    </div>
+
+    <div class="sf-pop-section">
+      <div class="sf-pop-label">Renk</div>
+      <div class="sf-pop-colors">
+        <button type="button" class="sf-dt-color active" data-sf-color="#1e293b" style="background:#1e293b;" title="Siyah" aria-label="Siyah"></button>
+        <button type="button" class="sf-dt-color" data-sf-color="#dc2626" style="background:#dc2626;" title="Kırmızı" aria-label="Kırmızı"></button>
+        <button type="button" class="sf-dt-color" data-sf-color="#00457C" style="background:#00457C;" title="Mavi" aria-label="Mavi"></button>
+        <button type="button" class="sf-dt-color" data-sf-color="#059669" style="background:#059669;" title="Yeşil" aria-label="Yeşil"></button>
+        <button type="button" class="sf-dt-color" data-sf-color="#facc15" style="background:#facc15;" title="Sarı" aria-label="Sarı"></button>
+      </div>
+    </div>
+
+    <div class="sf-pop-section">
+      <div class="sf-pop-label">Kalınlık</div>
+      <div class="sf-pop-sizes">
+        <button type="button" class="sf-dt-size" data-sf-size="sm">
+          <span class="sf-dt-size-dot"></span>İnce
+        </button>
+        <button type="button" class="sf-dt-size active" data-sf-size="md">
+          <span class="sf-dt-size-dot"></span>Normal
+        </button>
+        <button type="button" class="sf-dt-size" data-sf-size="lg">
+          <span class="sf-dt-size-dot"></span>Kalın
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ana Kompakt Çubuk (Mobilde bile kaydırmasız sığar) -->
+  <div id="sfDrawingToolbar" class="sf-drawing-toolbar" role="toolbar" aria-label="Çizim Araçları">
+    <button type="button" id="sfDrawingStyleBtn" class="sf-dt-style-btn active"
+            title="Kalem türü, renk ve kalınlık ayarları"
+            aria-label="Kalem ayarlarını aç"
+            aria-expanded="false"
+            aria-controls="sfDrawingPopover">
+      <i id="sfDrawingStyleIcon" class="bi bi-pencil-fill"></i>
+      <span id="sfDrawingStyleDot" class="sf-dt-style-dot" style="background-color:#1e293b;"></span>
+      <i class="bi bi-chevron-up sf-dt-style-chevron" aria-hidden="true"></i>
+    </button>
+
+    <button type="button" class="sf-dt-btn" data-sf-tool="eraser" title="Silgi (E)" aria-label="Silgi">
+      <i class="bi bi-eraser-fill"></i>
+    </button>
+
+    <span class="sf-dt-divider" aria-hidden="true"></span>
+
+    <button type="button" class="sf-dt-btn" id="sfDrawingUndo" title="Geri Al (Ctrl+Z)" aria-label="Geri Al" disabled>
+      <i class="bi bi-arrow-counterclockwise"></i>
+    </button>
+    <button type="button" class="sf-dt-btn" id="sfDrawingRedo" title="İleri Al (Ctrl+Y)" aria-label="İleri Al" disabled>
+      <i class="bi bi-arrow-clockwise"></i>
+    </button>
+    <button type="button" class="sf-dt-btn" id="sfDrawingClear" title="Temizle" aria-label="Tüm çizimleri temizle" disabled>
+      <i class="bi bi-trash3"></i>
+    </button>
+    <button type="button" class="sf-dt-btn" id="sfDrawingClose" title="Kapat (Esc)" aria-label="Çizim araçlarını kapat">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/drawing_tool.js') }}"></script>

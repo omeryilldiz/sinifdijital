@@ -35,8 +35,5 @@ Disallow: /upload
 Disallow: /test-google-config
 Disallow: /test-smtp-config
 
-# Sitemaps
+# Sitemap Index (tüm alt sitemap'leri referans eder)
 Sitemap: https://sinifdijital.com/sitemap.xml
-Sitemap: https://sinifdijital.com/sitemap-pages.xml
-Sitemap: https://sinifdijital.com/sitemap-classes.xml
-Sitemap: https://sinifdijital.com/sitemap-content.xml

@@ -139,6 +139,21 @@
     const filterBtn = document.getElementById('filter-btn');
     const form = document.getElementById('filter-form');
     const container = document.getElementById('ders-notlari-container');
+
+    if (container) {
+        container.addEventListener('click', function(e) {
+            const pdfLink = e.target.closest('a[href*=".pdf"]');
+            if (!pdfLink || typeof window.sfTrackEvent !== 'function') return;
+            const card = pdfLink.closest('.card');
+            const titleEl = card ? card.querySelector('.card-title') : null;
+            window.sfTrackEvent('file_download', {
+                file_extension: 'pdf',
+                file_name: titleEl ? titleEl.textContent.trim() : (pdfLink.getAttribute('href') || ''),
+                lesson_name: {{ ders.ders_adi|tojson }},
+                class_name: {{ sinif.sinif|tojson }}
+            });
+        });
+    }
     
     // State management
     let isLoading = false;

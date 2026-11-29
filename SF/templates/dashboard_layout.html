@@ -1,20 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <!-- Google Consent Mode v2 — Varsayılan denied, localStorage'dan güncellenir -->
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('consent', 'default', {
-            'ad_storage':             'denied',
-            'analytics_storage':      'denied',
-            'functionality_storage':  'denied',
-            'personalization_storage':'denied',
-            'ad_user_data':           'denied',
-            'ad_personalization':     'denied',
-            'wait_for_update':        500
-        });
-    </script>
+    {% include 'partials/ga4_head.html' %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ title }} - SF</title>

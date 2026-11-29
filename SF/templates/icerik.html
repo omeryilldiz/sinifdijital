@@ -19,23 +19,23 @@
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "Ana Sayfa", "item": "{{ request.host_url.rstrip('/') }}/"},
-        {"@type": "ListItem", "position": 2, "name": "{{ seo_meta.sinif_label if seo_meta and seo_meta.sinif_label else (sinif.sinif ~ '. Sınıf') }}", "item": "{{ request.host_url.rstrip('/') }}/{{ sinif.slug }}"},
-        {"@type": "ListItem", "position": 3, "name": "{{ ders.ders_adi }}", "item": "{{ request.host_url.rstrip('/') }}/{{ sinif.slug }}/{{ ders.slug }}"},
-        {"@type": "ListItem", "position": 4, "name": "{{ icerik.baslik }}", "item": "{{ request.base_url }}"}
+        {"@type": "ListItem", "position": 1, "name": "Ana Sayfa", "item": "{{ canonical_base_url() }}/"},
+        {"@type": "ListItem", "position": 2, "name": "{{ seo_meta.sinif_label if seo_meta and seo_meta.sinif_label else (sinif.sinif ~ '. Sınıf') }}", "item": "{{ canonical_base_url() }}/{{ sinif.slug }}"},
+        {"@type": "ListItem", "position": 3, "name": "{{ ders.ders_adi }}", "item": "{{ canonical_base_url() }}/{{ sinif.slug }}/{{ ders.slug }}"},
+        {"@type": "ListItem", "position": 4, "name": "{{ icerik.baslik }}", "item": "{{ canonical_base_url() }}{{ request.path }}"}
       ]
     },
     {
       "@type": "Article",
       "headline": "{{ seo_meta.clean_title if seo_meta and seo_meta.clean_title else icerik.baslik }}",
       "description": "{{ (seo_meta.description if seo_meta else description_snippet) or (icerik.baslik ~ ' — ' ~ ders.ders_adi ~ ' konu anlatımı.') }}",
-      "url": "{{ request.base_url }}",
+      "url": "{{ canonical_base_url() }}{{ request.path }}",
       "datePublished": "{{ icerik.created_at.strftime('%Y-%m-%dT%H:%M:%S') if icerik.created_at else '' }}",
       "inLanguage": "tr",
       "publisher": {
         "@type": "Organization",
         "name": "Sınıf Dijital",
-        "url": "{{ request.host_url.rstrip('/') }}"
+        "url": "{{ canonical_base_url() }}"
       },
       "educationalLevel": "{{ seo_meta.sinif_label if seo_meta and seo_meta.sinif_label else (sinif.sinif ~ '. Sınıf') }}",
       "about": "{{ ders.ders_adi }}"
@@ -46,24 +46,57 @@
 {% endblock %}
 
 {% block content %}
+<!-- Okuma İlerleme Çubuğu -->
+<div class="reading-progress-track" aria-hidden="true">
+  <div class="reading-progress-bar" id="reading-progress-bar"></div>
+</div>
+
 <div class="icerik-wrapper">
   <!-- Ana İçerik Alanı -->
   <div class="main-content-area">
     <div class="content-section" data-icerik-id="{{ icerik.id }}">
       <h1 class="content-title">{{ seo_meta.clean_title if seo_meta and seo_meta.clean_title else icerik.baslik }}</h1>
 
-      <!-- Breadcrumb Bilgisi -->
-      <nav class="content-breadcrumb mb-3" aria-label="Konu Konumu">
-        <span class="badge bg-light text-primary border me-2">
-          <i class="bi bi-mortarboard-fill me-1"></i>{{ sinif.sinif }}. Sınıf
-        </span>
-        <span class="badge bg-light text-dark border me-2">
-          <i class="bi bi-book-half me-1 text-info"></i>{{ ders.ders_adi }}
-        </span>
-        <span class="badge bg-light text-secondary border">
-          <i class="bi bi-folder2-open me-1"></i>{{ unite.baslik }}
-        </span>
-      </nav>
+      <!-- Breadcrumb & Hızlı Bölüm Geçişleri -->
+      <div class="content-meta-row mb-3">
+        <nav class="content-breadcrumb" aria-label="Konu Konumu">
+          <a href="{{ url_for('sinif', slug=sinif.slug) }}" class="badge breadcrumb-pill breadcrumb-pill-primary text-decoration-none">
+            <i class="bi bi-mortarboard-fill me-1"></i>{{ seo_meta.sinif_label if seo_meta and seo_meta.sinif_label else sinif.sinif }}
+          </a>
+          <a href="{{ url_for('ders', sinif_slug=sinif.slug, ders_slug=ders.slug) }}" class="badge breadcrumb-pill text-decoration-none">
+            <i class="bi bi-book-half me-1 text-info"></i>{{ ders.ders_adi }}
+          </a>
+          <span class="badge breadcrumb-pill breadcrumb-pill-muted">
+            <i class="bi bi-folder2-open me-1"></i>{{ unite.unite }}
+          </span>
+        </nav>
+
+        {% set has_test = (soru_sayisi and soru_sayisi > 0) or (unite_soru_sayisi and unite_soru_sayisi > 0) %}
+        {% if (shorts_videolar and shorts_videolar|length > 0) or has_test or (videolar and videolar|length > 0) or (ders_notlari and ders_notlari|length > 0) %}
+        <nav class="quick-jump-links" aria-label="Bölümlere hızlı git">
+          {% if shorts_videolar and shorts_videolar|length > 0 %}
+          <a href="#shorts-bolumu" class="quick-jump-btn quick-jump-shorts">
+            <i class="bi bi-lightning-charge-fill"></i>Shorts
+          </a>
+          {% endif %}
+          {% if has_test %}
+          <a href="#test-bolumu" class="quick-jump-btn quick-jump-test">
+            <i class="bi bi-pencil-square"></i>Test
+          </a>
+          {% endif %}
+          {% if videolar and videolar|length > 0 %}
+          <a href="#video-bolumu" class="quick-jump-btn quick-jump-video">
+            <i class="bi bi-play-circle-fill"></i>Video
+          </a>
+          {% endif %}
+          {% if ders_notlari and ders_notlari|length > 0 %}
+          <a href="#dokumanlar-bolumu" class="quick-jump-btn quick-jump-docs">
+            <i class="bi bi-file-earmark-pdf-fill"></i>Dokümanlar
+          </a>
+          {% endif %}
+        </nav>
+        {% endif %}
+      </div>
 
       <!-- Pagination Üst -->
       <div class="pagination-container pagination-top my-3">
@@ -71,12 +104,14 @@
           <div class="nav-left">
             {% if prev_content_data and prev_content_data.icerik %}
             <a href="{{ url_for('icerik', sinif_slug=sinif.slug, ders_slug=ders.slug, unite_slug=prev_content_data.unite_slug, icerik_slug=prev_content_data.icerik.slug) }}"
-               class="pagination-btn pagination-prev" title="Önceki Konu: {{ prev_content_data.icerik.baslik }}">
+               id="prev-topic-link"
+               class="pagination-btn pagination-prev" title="Önceki Konu: {{ prev_content_data.icerik.baslik }} (Sol ok tuşu)">
               <i class="bi bi-arrow-left-circle-fill pagination-icon"></i>
               <div class="pagination-text text-start">
                 <span class="pagination-label">ÖNCEKİ KONU</span>
                 <span class="pagination-title">{{ prev_content_data.icerik.baslik }}</span>
               </div>
+              <span class="pagination-mobile-short">Önceki</span>
             </a>
             {% endif %}
           </div>
@@ -88,7 +123,9 @@
           <div class="nav-right">
             {% if next_content_data and next_content_data.icerik %}
             <a href="{{ url_for('icerik', sinif_slug=sinif.slug, ders_slug=ders.slug, unite_slug=next_content_data.unite_slug, icerik_slug=next_content_data.icerik.slug) }}"
-               class="pagination-btn pagination-next" title="Sonraki Konu: {{ next_content_data.icerik.baslik }}">
+               id="next-topic-link"
+               class="pagination-btn pagination-next" title="Sonraki Konu: {{ next_content_data.icerik.baslik }} (Sağ ok tuşu)">
+              <span class="pagination-mobile-short">Sonraki</span>
               <div class="pagination-text text-end">
                 <span class="pagination-label">SONRAKİ KONU</span>
                 <span class="pagination-title">{{ next_content_data.icerik.baslik }}</span>
@@ -100,14 +137,132 @@
         </div>
       </div>
 
+      <!-- Otomatik İçindekiler (H2/H3 başlıklarından JS ile oluşturulur) -->
+      <details class="content-toc d-none" id="content-toc">
+        <summary class="content-toc-summary">
+          <span><i class="bi bi-list-nested me-2"></i>Bu Sayfada</span>
+          <i class="bi bi-chevron-down content-toc-chevron" aria-hidden="true"></i>
+        </summary>
+        <nav aria-label="Sayfa içi başlıklar">
+          <ol class="content-toc-list" id="content-toc-list"></ol>
+        </nav>
+      </details>
+
       <!-- İçerik Gövdesi -->
       <div class="content-body mt-4" id="content-body">
         {{ (icerik_html or icerik.icerik) | safe }}
       </div>
 
-      <!-- VİDEO BÖLÜMÜ (İçerik gövdesinin ALTINDA) -->
+      <!-- SINIF DİJİTAL SHORTS BÖLÜMÜ (9:16 Dikey Kartlar + Lite Embed) -->
+      {% if shorts_videolar and shorts_videolar|length > 0 %}
+      <section class="shorts-section" id="shorts-bolumu" aria-label="Sınıf Dijital Shorts">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <h4 class="shorts-section-title mb-0">
+              <span class="shorts-brand-icon" aria-hidden="true">
+                <i class="bi bi-lightning-charge-fill"></i>
+              </span>
+              Sınıf Dijital Shorts
+            </h4>
+            <span class="shorts-brand-badge">
+              <i class="bi bi-patch-check-fill me-1"></i>Özel Kısa Anlatım
+            </span>
+          </div>
+          <span class="badge bg-white text-secondary border px-2 py-1">
+            <i class="bi bi-film me-1"></i>{{ shorts_videolar|length }} Shorts
+          </span>
+        </div>
+        <div class="shorts-scroll-container">
+          <div class="shorts-scroll-wrapper">
+            {% for short in shorts_videolar %}
+            {% if short.embed_url %}
+            <article class="shorts-item">
+              <div class="shorts-frame-wrapper" data-embed-url="{{ short.embed_url }}" data-title="{{ short.video_title or ('Shorts ' ~ loop.index) }}">
+                <button type="button"
+                        class="shorts-lite-trigger"
+                        aria-label="{{ short.video_title or ('Shorts ' ~ loop.index) }} videosunu oynat">
+                  {% if short.thumbnail_url %}
+                  <img class="shorts-thumb"
+                       src="{{ short.thumbnail_url }}"
+                       alt="{{ short.video_title or ('Shorts ' ~ loop.index) }}"
+                       loading="lazy"
+                       decoding="async">
+                  {% endif %}
+                  <span class="shorts-overlay" aria-hidden="true"></span>
+                  <span class="shorts-pill-tag" aria-hidden="true">
+                    <i class="bi bi-lightning-charge-fill me-1"></i>Shorts
+                  </span>
+                  <span class="shorts-play-btn" aria-hidden="true">
+                    <i class="bi bi-play-fill"></i>
+                  </span>
+                </button>
+              </div>
+              <div class="shorts-info">
+                <h5 class="shorts-title" title="{{ short.video_title or ('Shorts ' ~ loop.index) }}">
+                  {{ short.video_title or ('Shorts ' ~ loop.index) }}
+                </h5>
+              </div>
+            </article>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      {% endif %}
+      <!-- SINIF DİJİTAL SHORTS BÖLÜMÜ SONU -->
+
+      <!-- ALIŞTIRMA SORULARI BÖLÜMÜ (Dinamik Soru Sayısı) -->
+      {% if soru_sayisi and soru_sayisi > 0 %}
+      <div class="practice-section mt-4" id="test-bolumu">
+        <div class="practice-card">
+          <div class="practice-icon">
+            <i class="bi bi-pencil-square"></i>
+          </div>
+          <div class="practice-content">
+            <h4 class="practice-title">Konu Testi ve Alıştırma</h4>
+            <p class="practice-description">
+              Bu konuda <strong>{{ soru_sayisi }} soru</strong> seni bekliyor. Öğrendiklerini pekiştirmek için hemen çözmeye başla!
+            </p>
+          </div>
+          <div class="practice-buttons">
+            <a href="{{ url_for('soru_coz', sinif_slug=sinif.slug, ders_slug=ders.slug, icerik_id=icerik.id, adet=5) }}"
+               class="btn btn-practice btn-primary">
+              <i class="bi bi-lightning-charge-fill me-1"></i>{{ 5 if soru_sayisi >= 5 else soru_sayisi }} Soru Çöz
+            </a>
+            {% if soru_sayisi >= 10 %}
+            <a href="{{ url_for('soru_coz', sinif_slug=sinif.slug, ders_slug=ders.slug, icerik_id=icerik.id, adet=10) }}"
+               class="btn btn-practice btn-practice-outline">
+              <i class="bi bi-list-check me-1"></i>10 Soru Çöz
+            </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% elif unite_soru_sayisi and unite_soru_sayisi > 0 %}
+      <div class="practice-section mt-4" id="test-bolumu">
+        <div class="practice-card">
+          <div class="practice-icon">
+            <i class="bi bi-pencil-square"></i>
+          </div>
+          <div class="practice-content">
+            <h4 class="practice-title">Ünite Testi ve Alıştırma</h4>
+            <p class="practice-description">
+              Bu ünitede <strong>{{ unite_soru_sayisi }} soru</strong> bulunuyor. Konuları pekiştirmek için ünite testi çözebilirsin!
+            </p>
+          </div>
+          <div class="practice-buttons">
+            <a href="{{ url_for('soru_coz', sinif_slug=sinif.slug, ders_slug=ders.slug, unite_id=unite.id, adet=5) }}"
+               class="btn btn-practice btn-primary">
+              <i class="bi bi-lightning-charge-fill me-1"></i>Ünite Testi Çöz
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- İLGİLİ VİDEO ANLATIMLARI BÖLÜMÜ (Dış Kaynak 16:9 YouTube Videoları - Lite Embed) -->
       {% if videolar and videolar|length > 0 %}
-      <div class="video-section">
+      <div class="video-section" id="video-bolumu">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <h4 class="video-section-title mb-0">
             <i class="bi bi-play-circle-fill text-danger me-2"></i>İlgili Video Anlatımları
@@ -120,6 +275,23 @@
           <div class="video-scroll-wrapper">
             {% for video in videolar %}
             <div class="video-item">
+              {% if video.embed_url and video.thumbnail_url %}
+              <div class="video-frame-wrapper video-lite-wrapper" data-embed-url="{{ video.embed_url }}" data-title="{{ video.video_title or ('Video ' ~ loop.index) }}">
+                <button type="button"
+                        class="video-lite-trigger"
+                        aria-label="{{ video.video_title or ('Video ' ~ loop.index) }} videosunu oynat">
+                  <img class="video-thumb"
+                       src="{{ video.thumbnail_url }}"
+                       alt="{{ video.video_title or ('Video ' ~ loop.index) }}"
+                       loading="lazy"
+                       decoding="async">
+                  <span class="video-overlay" aria-hidden="true"></span>
+                  <span class="video-play-btn" aria-hidden="true">
+                    <i class="bi bi-play-fill"></i>
+                  </span>
+                </button>
+              </div>
+              {% elif video.embed_url %}
               <div class="video-frame-wrapper">
                 <iframe class="video-frame"
                         src="{{ video.embed_url }}"
@@ -128,6 +300,7 @@
                         loading="lazy">
                 </iframe>
               </div>
+              {% endif %}
               <div class="video-info">
                 <h5 class="video-title" title="{{ video.video_title or ('Video ' ~ loop.index) }}">
                   {{ video.video_title or ('Video ' ~ loop.index) }}
@@ -141,28 +314,9 @@
       {% endif %}
       <!-- VİDEO BÖLÜMÜ SONU -->
 
-      <!-- ALIŞTIRMA SORULARI BÖLÜMÜ -->
-      <div class="practice-section mt-4">
-        <div class="practice-card">
-          <div class="practice-icon">
-            <i class="bi bi-pencil-square"></i>
-          </div>
-          <div class="practice-content">
-            <h4 class="practice-title">Konu Testi ve Alıştırma</h4>
-            <p class="practice-description">Öğrendiklerini pekiştirmek ve seviyeni görmek için hemen soru çözmeye başla!</p>
-          </div>
-          <div class="practice-buttons">
-            <a href="{{ url_for('soru_coz', sinif_slug=sinif.slug, ders_slug=ders.slug, icerik_id=icerik.id, adet=5) }}" 
-               class="btn btn-practice btn-primary">
-              <i class="bi bi-lightning-charge-fill me-1"></i>5 Soru Çöz
-            </a>
-          </div>
-        </div>
-      </div>
-
       <!-- Ders Notları (PDF) -->
       {% if ders_notlari %}
-      <div class="pdf-section mt-4">
+      <div class="pdf-section mt-4" id="dokumanlar-bolumu">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <h4 class="pdf-section-title mb-0">
             <i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i>İndirilebilir Ders Notları & Özetler
@@ -296,10 +450,21 @@
          data-full-width-responsive="false"></ins>
   </div>
 </template>
+
+<!-- Yukarı Çık Butonu -->
+<button type="button" class="back-to-top-btn" id="back-to-top-btn" aria-label="Sayfanın başına dön" title="Yukarı çık">
+  <i class="bi bi-arrow-up"></i>
+</button>
+
+<!-- Okundu Geri Bildirim Toast -->
+<div class="read-toast" id="read-toast" role="status" aria-live="polite">
+  <i class="bi bi-check-circle-fill me-2"></i>Konu tamamlandı olarak işaretlendi!
+</div>
 {% endblock %}
 
 {% block scripts %}
 {{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js" defer></script>
 <script>
 // ========== REKLAM ENJEKSİYON SİSTEMİ (EŞİT DAĞILIMLI - TABLO SORUNU DÜZELTİLDİ) ==========
 (function() {
@@ -688,7 +853,26 @@ if (!csrfToken) {
     })
     .then(d => {
       console.log('[Timer] Content marked as read');
-      if (!(d?.success || d?.status === 'success')) isMarkedAsRead = false;
+      if (d?.success || d?.status === 'success') {
+        if (typeof window.markSidebarContentRead === 'function') {
+          window.markSidebarContentRead(CONTENT_ID);
+        }
+        if (typeof window.sfTrackEvent === 'function') {
+          window.sfTrackEvent('content_complete', {
+            content_id: CONTENT_ID,
+            content_title: {{ icerik.baslik|tojson }},
+            lesson_name: {{ ders.ders_adi|tojson }},
+            class_name: {{ sinif.sinif|tojson }}
+          });
+        }
+        var toast = document.getElementById('read-toast');
+        if (toast) {
+          toast.classList.add('show');
+          setTimeout(function() { toast.classList.remove('show'); }, 3500);
+        }
+      } else {
+        isMarkedAsRead = false;
+      }
     })
     .catch(err => { 
       console.error('[Timer] Error marking as read:', err);
@@ -719,25 +903,220 @@ if (!csrfToken) {
     });
   }
 
+  // Tabloyu EN DIŞTAKİ eleman (CKEditor'ün figure.table'ı) ile birlikte kaydırılabilir kutuya al.
+  // figure.table inline sabit genişlik taşıdığı için kutu figure'ün İÇİNDE olursa hiç kaymaz.
   function wrapContentTables() {
     document.querySelectorAll('.content-body table').forEach(function(tbl) {
-      if (!tbl.parentElement.classList.contains('table-responsive-wrapper')) {
-        var wrapper = document.createElement('div');
-        wrapper.className = 'table-responsive-wrapper';
-        tbl.parentNode.insertBefore(wrapper, tbl);
-        wrapper.appendChild(tbl);
+      var target = tbl.closest('figure.table') || tbl;
+      if (target.parentElement.classList.contains('table-responsive-wrapper')) return;
+      var wrapper = document.createElement('div');
+      wrapper.className = 'table-responsive-wrapper';
+      wrapper.tabIndex = 0;
+      wrapper.setAttribute('role', 'region');
+      wrapper.setAttribute('aria-label', 'Kaydırılabilir tablo');
+      target.parentNode.insertBefore(wrapper, target);
+      wrapper.appendChild(target);
+    });
+  }
+
+  // Tablo kaydırılabiliyorsa sağ/sol kenarda gölge ipucu göster
+  function updateTableShadows() {
+    document.querySelectorAll('.table-responsive-wrapper').forEach(function(w) {
+      var max = w.scrollWidth - w.clientWidth;
+      w.classList.toggle('can-scroll', max > 2);
+      w.classList.toggle('at-start', w.scrollLeft <= 2);
+      w.classList.toggle('at-end', w.scrollLeft >= max - 2);
+    });
+  }
+  function initTableShadows() {
+    document.querySelectorAll('.table-responsive-wrapper').forEach(function(w) {
+      w.addEventListener('scroll', updateTableShadows, { passive: true });
+    });
+    window.addEventListener('resize', updateTableShadows);
+    window.addEventListener('load', updateTableShadows);
+    updateTableShadows();
+  }
+
+  // Görsellere tıklayınca büyütme (GLightbox: pinch-zoom, klavye, ARIA)
+  function initImageLightbox() {
+    if (typeof GLightbox === 'undefined') return;
+    document.querySelectorAll('.content-body img').forEach(function(img) {
+      if (img.closest('a') || img.closest('.in-content-ad')) return;
+      var w = parseInt(img.getAttribute('width'), 10);
+      if (w && w < 120) return; // ikon / küçük görselleri atla
+      var a = document.createElement('a');
+      a.className = 'glightbox content-img-link';
+      a.href = img.currentSrc || img.src;
+      a.setAttribute('data-type', 'image');
+      if (img.alt) { a.setAttribute('data-description', img.alt); a.setAttribute('aria-label', img.alt + ' - büyüt'); }
+      else { a.setAttribute('aria-label', 'Görseli büyüt'); }
+      img.parentNode.insertBefore(a, img);
+      a.appendChild(img);
+    });
+    GLightbox({ selector: '.content-body a.glightbox', touchNavigation: true, zoomable: true, draggable: true, loop: false });
+  }
+
+  // Birleşik Lite Embed: Hem Shorts (9:16) hem dış YouTube videoları (16:9) için tıklayınca kart içinde oynatır
+  function initLiteEmbeds() {
+    var activeWrapper = null;
+    var activeTriggerBackup = null;
+
+    document.querySelectorAll('.shorts-frame-wrapper, .video-lite-wrapper').forEach(function(wrapper) {
+      wrapper.addEventListener('click', function(e) {
+        var trigger = e.target.closest('.shorts-lite-trigger, .video-lite-trigger');
+        if (!trigger) return;
+
+        var embedUrl = wrapper.getAttribute('data-embed-url');
+        var title = wrapper.getAttribute('data-title') || 'Video';
+        if (!embedUrl) return;
+
+        // Aynı anda tek video oynat: önceki aktif kartı kapak haline döndür
+        if (activeWrapper && activeWrapper !== wrapper && activeTriggerBackup) {
+          activeWrapper.innerHTML = '';
+          activeWrapper.appendChild(activeTriggerBackup);
+          activeWrapper.classList.remove('is-playing');
+        }
+
+        activeWrapper = wrapper;
+        activeTriggerBackup = trigger;
+
+        var isShort = wrapper.classList.contains('shorts-frame-wrapper');
+        var sep = embedUrl.indexOf('?') === -1 ? '?' : '&';
+        var iframe = document.createElement('iframe');
+        iframe.className = isShort ? 'shorts-frame' : 'video-frame';
+        iframe.src = embedUrl + sep + 'autoplay=1&rel=0&playsinline=1';
+        iframe.title = title;
+        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+        iframe.setAttribute('allowfullscreen', '');
+
+        wrapper.innerHTML = '';
+        wrapper.appendChild(iframe);
+        wrapper.classList.add('is-playing');
+
+        if (typeof window.sfTrackEvent === 'function') {
+          window.sfTrackEvent('video_play', {
+            video_type: isShort ? 'shorts' : 'standard',
+            video_title: title,
+            lesson_name: {{ ders.ders_adi|tojson }},
+            class_name: {{ sinif.sinif|tojson }},
+            content_title: {{ icerik.baslik|tojson }}
+          });
+        }
+      });
+    });
+
+    // İndirilebilir PDF ders notu tıklama takibi
+    var pdfSection = document.getElementById('dokumanlar-bolumu');
+    if (pdfSection) {
+      pdfSection.addEventListener('click', function(e) {
+        var link = e.target.closest('a.pdf-item');
+        if (!link || typeof window.sfTrackEvent !== 'function') return;
+        var titleEl = link.querySelector('.pdf-title');
+        window.sfTrackEvent('file_download', {
+          file_extension: 'pdf',
+          file_name: titleEl ? titleEl.textContent.trim() : (link.getAttribute('href') || ''),
+          lesson_name: {{ ders.ders_adi|tojson }},
+          class_name: {{ sinif.sinif|tojson }},
+          content_title: {{ icerik.baslik|tojson }}
+        });
+      });
+    }
+  }
+
+  // Otomatik İçindekiler (H2 / H3 başlıklarından)
+  function initTableOfContents() {
+    var body = document.getElementById('content-body');
+    var toc = document.getElementById('content-toc');
+    var tocList = document.getElementById('content-toc-list');
+    if (!body || !toc || !tocList) return;
+
+    var headings = Array.from(body.querySelectorAll('h2, h3')).filter(function(h) {
+      return (h.textContent || '').trim().length > 1;
+    });
+    if (headings.length < 2) return;
+
+    headings.forEach(function(h, idx) {
+      if (!h.id) h.id = 'konu-baslik-' + (idx + 1);
+      var li = document.createElement('li');
+      li.className = h.tagName.toLowerCase() === 'h3' ? 'toc-item toc-item-sub' : 'toc-item';
+      var a = document.createElement('a');
+      a.href = '#' + h.id;
+      a.textContent = h.textContent.trim();
+      li.appendChild(a);
+      tocList.appendChild(li);
+    });
+
+    toc.classList.remove('d-none');
+  }
+
+  // Okuma ilerleme çubuğu & Yukarı çık butonu
+  function initScrollProgressAndTopBtn() {
+    var progressBar = document.getElementById('reading-progress-bar');
+    var topBtn = document.getElementById('back-to-top-btn');
+    var ticking = false;
+
+    function updateOnScroll() {
+      ticking = false;
+      var scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      var maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (progressBar && maxScroll > 0) {
+        var pct = Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100));
+        progressBar.style.width = pct + '%';
+      }
+      if (topBtn) {
+        topBtn.classList.toggle('visible', scrollTop > 400);
+      }
+    }
+
+    window.addEventListener('scroll', function() {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(updateOnScroll);
+      }
+    }, { passive: true });
+
+    if (topBtn) {
+      topBtn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+    updateOnScroll();
+  }
+
+  // Klavye kısayolları: Sol / Sağ ok ile önceki / sonraki konuya geçiş
+  function initKeyboardNav() {
+    document.addEventListener('keydown', function(e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+      if (document.body.classList.contains('glightbox-open')) return;
+
+      if (e.key === 'ArrowLeft') {
+        var prev = document.getElementById('prev-topic-link');
+        if (prev && prev.href) window.location.href = prev.href;
+      } else if (e.key === 'ArrowRight') {
+        var next = document.getElementById('next-topic-link');
+        if (next && next.href) window.location.href = next.href;
       }
     });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() {
-      applyLazyToContentImgs();
-      wrapContentTables();
-    });
-  } else {
+  function initContentEnhancements() {
     applyLazyToContentImgs();
     wrapContentTables();
+    initTableShadows();
+    initLiteEmbeds();
+    initTableOfContents();
+    initScrollProgressAndTopBtn();
+    initKeyboardNav();
+    if (typeof GLightbox !== 'undefined') initImageLightbox();
+    else window.addEventListener('load', initImageLightbox);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initContentEnhancements);
+  } else {
+    initContentEnhancements();
   }
 })();
 </script>
@@ -745,6 +1124,7 @@ if (!csrfToken) {
 
 {% block styles %}
 {{ super() }}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css">
 <style>
 /* ========== STICKY DÜZELTMESİ (OVERFLOW RESET) ========== */
 .content-main {
@@ -902,11 +1282,198 @@ if (!csrfToken) {
   letter-spacing: 0.3px;
 }
 
+/* ========== OKUMA İLERLEME ÇUBUĞU ========== */
+.reading-progress-track {
+  position: fixed;
+  top: var(--top-offset, 110px);
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(0, 69, 124, 0.08);
+  z-index: 1039;
+  pointer-events: none;
+}
+
+.reading-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary-color) 0%, var(--accent-color) 100%);
+  transition: width 0.08s linear;
+}
+
+/* ========== BREADCRUMB & OKUMA ARAÇ ÇUBUĞU ========== */
+.content-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.content-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.breadcrumb-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+a.breadcrumb-pill:hover {
+  background: #eef6fa;
+  border-color: var(--accent-color);
+  color: var(--primary-color);
+}
+
+.breadcrumb-pill-primary {
+  color: var(--primary-color);
+  background: rgba(0, 69, 124, 0.06);
+  border-color: rgba(0, 69, 124, 0.2);
+}
+
+.breadcrumb-pill-muted {
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* ========== HIZLI BÖLÜM GEÇİŞ BUTONLARI ========== */
+html {
+  scroll-behavior: smooth;
+}
+
+#shorts-bolumu,
+#test-bolumu,
+#video-bolumu,
+#dokumanlar-bolumu {
+  scroll-margin-top: 125px;
+}
+
+.quick-jump-links {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  text-decoration: none;
+  background: #ffffff;
+  color: var(--primary-color);
+  border: 1px solid #cbd5e1;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.quick-jump-btn:hover {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.quick-jump-shorts i { color: var(--accent-color); }
+.quick-jump-test i { color: var(--primary-color); }
+.quick-jump-video i { color: #dc2626; }
+.quick-jump-docs i { color: #dc2626; }
+.quick-jump-btn:hover i { color: #ffffff; }
+
+.pagination-mobile-short {
+  display: none;
+}
+
+/* ========== OTOMATİK İÇİNDEKİLER (TOC) ========== */
+.content-toc {
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid var(--accent-color);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.content-toc-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  user-select: none;
+}
+
+.content-toc-summary::-webkit-details-marker {
+  display: none;
+}
+
+.content-toc-chevron {
+  transition: transform 0.2s ease;
+  color: var(--accent-color);
+}
+
+.content-toc[open] .content-toc-chevron {
+  transform: rotate(180deg);
+}
+
+.content-toc-list {
+  margin: 0;
+  padding: 4px 16px 14px 32px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.toc-item {
+  margin-top: 6px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.toc-item-sub {
+  margin-left: 16px;
+  list-style-type: disc;
+  font-size: 0.84rem;
+}
+
+.toc-item a {
+  color: #334155;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.toc-item a:hover {
+  color: var(--accent-color);
+  text-decoration: underline;
+}
+
 /* ========== İÇERİK GÖVDESİ & TİPOGRAFİ ========== */
 .content-body {
   line-height: 1.85;
   font-size: 1.06rem;
   color: #2d3748;
+  max-width: 78ch;
+}
+
+.content-body h2,
+.content-body h3 {
+  scroll-margin-top: 130px;
 }
 
 .content-body p {
@@ -960,13 +1527,41 @@ if (!csrfToken) {
 
 /* ========== TABLOLAR (RESPONSIVE WRAPPER) ========== */
 .table-responsive-wrapper {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   margin: 1.75rem 0;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
   background: #ffffff;
+  position: relative;
+}
+
+.table-responsive-wrapper:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+/* Kaydırılabilir tablo: kenar gölgesi ipucu */
+.table-responsive-wrapper.can-scroll {
+  background:
+    linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) right center / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.22), rgba(0,0,0,0)) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.22), rgba(0,0,0,0)) right center / 12px 100% no-repeat scroll,
+    #fff;
+}
+
+/* CKEditor'ün inline sabit width'ini (örn. 458pt) ez; mobilde min genişlik ver */
+.content-body figure.table {
+  width: 100% !important;
+  min-width: 560px;
+  max-width: none;
+  margin: 0 !important;
 }
 
 .content-body table {
@@ -975,6 +1570,21 @@ if (!csrfToken) {
   margin: 0 !important;
   font-size: 0.95rem;
 }
+
+/* ========== GÖRSEL BÜYÜTME (LIGHTBOX) ========== */
+.content-img-link {
+  display: block;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.content-img-link:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+.glightbox-container .gslide-description { background: rgba(0, 0, 0, 0.7); }
+.glightbox-container .gdesc-inner { padding: 10px 14px; }
+.glightbox-container .gslide-desc { color: #f1f5f9; font-size: 0.9rem; }
 
 .content-body table th {
   background: var(--primary-color);
@@ -1051,6 +1661,214 @@ if (!csrfToken) {
   float: right;
   margin: 0.5rem 0 1rem 1.5rem;
   max-width: 50%;
+}
+
+/* ========== SINIF DİJİTAL SHORTS BÖLÜMÜ (9:16 DİKEY + LITE EMBED) ========== */
+.shorts-section {
+  margin-top: 2.5rem;
+  padding: 1.5rem;
+  background: linear-gradient(135deg, rgba(0, 69, 124, 0.04) 0%, rgba(0, 165, 173, 0.08) 100%);
+  border-radius: 16px;
+  border: 1px solid rgba(0, 165, 173, 0.25);
+  border-top: 4px solid var(--primary-color);
+  box-shadow: 0 4px 16px rgba(0, 69, 124, 0.06);
+}
+
+.shorts-section-title {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--primary-color);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.shorts-brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  box-shadow: 0 3px 10px rgba(0, 69, 124, 0.22);
+  flex-shrink: 0;
+}
+
+.shorts-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--primary-color);
+  background: #ffffff;
+  border: 1px solid rgba(0, 165, 173, 0.35);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.shorts-scroll-container {
+  width: 100%;
+  overflow: hidden;
+}
+
+.shorts-scroll-wrapper {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 12px;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory;
+}
+
+.shorts-scroll-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+
+.shorts-scroll-wrapper::-webkit-scrollbar-track {
+  background: rgba(0, 69, 124, 0.08);
+  border-radius: 4px;
+}
+
+.shorts-scroll-wrapper::-webkit-scrollbar-thumb {
+  background: var(--primary-color);
+  border-radius: 4px;
+}
+
+.shorts-item {
+  flex: 0 0 210px;
+  width: 210px;
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 69, 124, 0.07);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  scroll-snap-align: start;
+}
+
+.shorts-item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px rgba(0, 69, 124, 0.14);
+  border-color: var(--accent-color);
+}
+
+.shorts-frame-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.shorts-lite-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #0f172a;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.shorts-lite-trigger:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: -3px;
+}
+
+.shorts-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.shorts-lite-trigger:hover .shorts-thumb {
+  transform: scale(1.04);
+}
+
+.shorts-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.08) 45%, rgba(15, 23, 42, 0.55) 100%);
+  pointer-events: none;
+}
+
+.shorts-pill-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+}
+
+.shorts-play-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.9rem;
+  padding-left: 3px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  pointer-events: none;
+}
+
+.shorts-lite-trigger:hover .shorts-play-btn {
+  transform: translate(-50%, -50%) scale(1.1);
+  box-shadow: 0 10px 28px rgba(0, 165, 173, 0.5);
+}
+
+.shorts-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.shorts-info {
+  padding: 10px 12px;
+  background: #ffffff;
+}
+
+.shorts-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.38em;
 }
 
 /* ========== VİDEO BÖLÜMÜ (YATAY KAYDIRMALI) ========== */
@@ -1135,6 +1953,68 @@ if (!csrfToken) {
   width: 100%;
   height: 100%;
   border: none;
+}
+
+/* Dış YouTube Videoları Lite Embed */
+.video-lite-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #0f172a;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.video-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.video-lite-trigger:hover .video-thumb {
+  transform: scale(1.04);
+}
+
+.video-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.28);
+  transition: background 0.2s ease;
+  pointer-events: none;
+}
+
+.video-lite-trigger:hover .video-overlay {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+.video-play-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.92);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  padding-left: 2px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, background 0.2s ease;
+  pointer-events: none;
+}
+
+.video-lite-trigger:hover .video-play-btn {
+  transform: translate(-50%, -50%) scale(1.08);
+  background: #dc2626;
 }
 
 .video-info {
@@ -1237,6 +2117,77 @@ if (!csrfToken) {
   transform: translateY(-2px);
   box-shadow: 0 6px 18px rgba(0, 165, 173, 0.35);
   color: #ffffff;
+}
+
+.btn-practice-outline {
+  background: #ffffff;
+  border: 1.5px solid var(--primary-color);
+  color: var(--primary-color);
+}
+
+.btn-practice-outline:hover {
+  background: var(--primary-color);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+/* ========== YUKARI ÇIK & OKUNDU TOAST ========== */
+.back-to-top-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+  color: #ffffff;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 69, 124, 0.28);
+  cursor: pointer;
+  z-index: 1020;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+}
+
+.back-to-top-btn.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.back-to-top-btn:hover {
+  transform: translateY(-3px);
+}
+
+.read-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  background: #065f46;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(6, 95, 70, 0.32);
+  z-index: 1055;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+}
+
+.read-toast.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
 }
 
 /* ========== PDF DERS NOTLARI BÖLÜMÜ ========== */
@@ -1424,19 +2375,97 @@ if (!csrfToken) {
     margin: 1.25rem auto;
   }
 
-  .content-pagination {
+  /* Mobilde üst pagination kompakt tek satır: içerik hemen görünsün */
+  .pagination-top {
+    padding-bottom: 12px;
+    margin-top: 0.5rem !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  .pagination-top .content-pagination {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .pagination-top .nav-left,
+  .pagination-top .nav-right {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pagination-top .nav-right {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .pagination-top .pagination-btn {
+    min-height: 38px;
+    padding: 6px 10px;
+    gap: 6px;
+    width: auto;
+    max-width: 100%;
+    border-radius: 999px;
+  }
+
+  .pagination-top .pagination-text {
+    display: none;
+  }
+
+  .pagination-top .pagination-mobile-short {
+    display: inline;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .pagination-top .pagination-icon {
+    font-size: 1.05rem;
+  }
+
+  .pagination-top .position-indicator-wrapper {
+    order: 0;
+    margin-bottom: 0;
+  }
+
+  .pagination-top .position-indicator-badge {
+    font-size: 0.76rem;
+    padding: 5px 10px;
+  }
+
+  /* Alt pagination tam konu başlıklarıyla alt alta */
+  .pagination-bottom .content-pagination {
     flex-direction: column;
     gap: 10px;
   }
 
-  .pagination-btn {
+  .pagination-bottom .pagination-btn {
     max-width: 100%;
     width: 100%;
   }
 
-  .position-indicator-wrapper {
+  .pagination-bottom .position-indicator-wrapper {
     order: -1;
     margin-bottom: 4px;
+  }
+
+  .practice-buttons {
+    flex-direction: column;
+  }
+
+  .back-to-top-btn {
+    right: 14px;
+    bottom: 16px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .shorts-section {
+    padding: 1.15rem;
+  }
+
+  .shorts-item {
+    flex: 0 0 62vw;
+    width: 62vw;
+    max-width: 230px;
   }
 
   .video-item {

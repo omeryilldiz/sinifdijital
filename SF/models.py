@@ -614,27 +614,48 @@ class VideoIcerik(db.Model):
     )
     
     @property
+    def is_short(self):
+        """URL'nin YouTube Shorts olup olmadığını döndürür"""
+        if not self.video_url:
+            return False
+        import re
+        return bool(re.search(
+            r'^(?:https?://)?(?:www\.|m\.)?youtube\.com/shorts/[a-zA-Z0-9_-]+',
+            self.video_url.strip(),
+            re.IGNORECASE
+        ))
+
+    @property
     def video_id(self):
-        """YouTube URL'sinden video ID'sini çıkarır"""
+        """YouTube URL'sinden video ID'sini çıkarır (standart ve Shorts destekli)"""
+        if not self.video_url:
+            return None
         import re
         patterns = [
-            r'^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)',
-            r'^(?:https?:\/\/)?(?:www\.)?youtube\.com\/.*\?.*v=([a-zA-Z0-9_-]+)',
-            r'^(?:https?:\/\/)?(?:www\.)?youtu\.be\/([a-zA-Z0-9_-]+)'
+            r'^(?:https?://)?(?:www\.|m\.)?youtube\.com/shorts/([a-zA-Z0-9_-]+)',
+            r'^(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|embed/)|youtu\.be/)([a-zA-Z0-9_-]+)',
+            r'^(?:https?://)?(?:www\.|m\.)?youtube\.com/.*\?.*v=([a-zA-Z0-9_-]+)',
+            r'^(?:https?://)?(?:www\.)?youtu\.be/([a-zA-Z0-9_-]+)'
         ]
-        
+
         url = self.video_url.strip()
         for pattern in patterns:
-            match = re.search(pattern, url)
+            match = re.search(pattern, url, re.IGNORECASE)
             if match:
                 return match.group(1)
         return None
-    
+
     @property
     def embed_url(self):
         """Embed URL oluştur"""
         video_id = self.video_id
         return f"https://www.youtube.com/embed/{video_id}" if video_id else None
+
+    @property
+    def thumbnail_url(self):
+        """YouTube kapak görseli URL'si (Lite Embed için)"""
+        video_id = self.video_id
+        return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" if video_id else None
 
 class Province(db.Model):
     __tablename__ = 'province'

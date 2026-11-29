@@ -65,7 +65,7 @@ class Config:
     GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID')
     GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET')
     GA_MEASUREMENT_ID        = os.environ.get('GA_MEASUREMENT_ID', 'G-FVNY2ZZNET')
-    GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '')
+    GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', 'koSgY80JswDJkhPIZZCj8YgRtwA8nSFOzjRl3RXl2Lw')
     
     # 🔍 IndexNow Configuration (Bing, Yandex, Seznam, Naver)
     INDEXNOW_API_KEY = os.environ.get('INDEXNOW_API_KEY', 'be8b0e0a9c5b9afed0d072c643ed9120')
