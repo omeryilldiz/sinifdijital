@@ -61,12 +61,20 @@
 <div class="container py-4">
     <!-- Soru Kartı -->
     <div class="card mb-4">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold text-primary">
+                <i class="bi bi-arrow-repeat me-1"></i>Tekrar Çöz
+            </span>
+            <button type="button" id="tekilDrawToggleBtn" class="btn btn-sm btn-outline-primary" aria-pressed="false">
+                <i class="bi bi-pencil-fill me-1"></i> Kalem
+            </button>
+        </div>
         <div class="card-body">
             <!-- Soru Resmi + Çizim Alanı -->
             <div class="drawing-surface mb-3" data-question-key="single">
                 {% if soru.soru_resim %}
                 <div class="question-image-container position-relative mb-0">
-                    <img src="{{ url_for('static', filename='soru_uploads/' + soru.soru_resim) }}"
+                    <img id="tekilQuestionImg" src="{{ url_for('static', filename='soru_uploads/' + soru.soru_resim) }}"
                          class="img-fluid rounded"
                          alt="Soru Resmi" fetchpriority="high" decoding="async">
                     <!-- Referans kodu sağ alt köşe - KOPYALANABİLİR -->
@@ -117,9 +125,16 @@
 
     <!-- Alt Aksiyon Butonları -->
     <div class="d-flex justify-content-center flex-wrap gap-2">
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#cozumModal">
-            <i class="bi bi-lightbulb me-1"></i> Çözümü Gör
+        {% if soru.cozum_resim %}
+        <button type="button" class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#resimModal{{ soru.id }}">
+            <i class="bi bi-image me-1"></i> Çözüm
         </button>
+        {% endif %}
+        {% if soru.video_path %}
+        <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#videoModal{{ soru.id }}">
+            <i class="bi bi-play-circle me-1"></i> Video
+        </button>
+        {% endif %}
         {% if has_last_test_result %}
         <a href="{{ url_for('son_test_sonucu') }}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left me-1"></i> Test Sonuçlarına Geri Dön
@@ -130,51 +145,25 @@
         </a>
         {% endif %}
     </div>
+
+    <!-- Ortak Vektör Çizim Araçları -->
+    {% include 'partials/drawing_tools.html' %}
 </div>
 
-<!-- Çözüm Açılır Penceresi (Modal) -->
-<div class="modal fade" id="cozumModal" tabindex="-1" aria-labelledby="cozumModalLabel" aria-hidden="true">
+<!-- Video Çözüm Modalı (varsa) -->
+{% if soru.video_path %}
+<div class="modal fade" id="videoModal{{ soru.id }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="cozumModalLabel">
-                    <i class="bi bi-lightbulb text-warning me-2"></i>Soru Çözümü
-                </h5>
+                <h5 class="modal-title"><i class="bi bi-play-circle text-success me-2"></i>Video Çözüm</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
             </div>
             <div class="modal-body text-center">
-                <div class="mb-3">
-                    <span class="badge bg-success fs-6 px-3 py-2">
-                        Doğru Cevap: {{ soru.cevap }}
-                    </span>
-                </div>
-
-                {% if soru.cozum_resim %}
-                <div class="mb-3">
-                    <img data-src="{{ url_for('static', filename='cozum_uploads/' ~ soru.cozum_resim) }}"
-                         src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-                         class="img-fluid rounded border" style="max-height: 65vh;" alt="Soru çözümü" decoding="async"
-                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <div style="display: none;" class="alert alert-danger mt-2 mb-0">
-                        <i class="bi bi-exclamation-triangle me-1"></i> Çözüm resmi yüklenemedi.
-                    </div>
-                </div>
-                {% endif %}
-
-                {% if soru.video_path %}
-                <div class="mb-2">
-                    <video id="cozumModalVideo" controls class="img-fluid rounded" style="max-height: 65vh;">
-                        <source src="{{ url_for('static', filename='video_uploads/' ~ soru.video_path) }}" type="video/mp4">
-                        Tarayıcınız video oynatmayı desteklemiyor.
-                    </video>
-                </div>
-                {% endif %}
-
-                {% if not soru.cozum_resim and not soru.video_path %}
-                <p class="text-muted mb-0 py-3">
-                    Bu soru için görsel veya video çözüm henüz eklenmemiştir.
-                </p>
-                {% endif %}
+                <video id="tekilSolutionVideo" controls class="img-fluid rounded" style="max-height: 70vh;">
+                    <source src="{{ url_for('static', filename='video_uploads/' ~ soru.video_path) }}" type="video/mp4">
+                    Tarayıcınız video oynatmayı desteklemiyor.
+                </video>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Kapat</button>
@@ -182,17 +171,77 @@
         </div>
     </div>
 </div>
+{% endif %}
 
-<!-- Ortak Vektör Çizim Araçları -->
-{% include 'partials/drawing_tools.html' %}
+<!-- Resim Çözüm Modalı (varsa) -->
+{% if soru.cozum_resim %}
+<div class="modal fade" id="resimModal{{ soru.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-image text-info me-2"></i>Çözüm</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img data-src="{{ url_for('static', filename='cozum_uploads/' ~ soru.cozum_resim) }}"
+                     src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                     class="img-fluid rounded border" style="max-height: 70vh;" alt="Soru çözümü" decoding="async"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                <div style="display: none;" class="alert alert-danger mt-2 mb-0">
+                    <i class="bi bi-exclamation-triangle me-1"></i> Resim yüklenemedi!
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Kapat</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
+{{ super() }}
 <script>
     document.addEventListener("DOMContentLoaded", function() {
+        const drawToggleBtn = document.getElementById('tekilDrawToggleBtn');
+        function syncDrawToggleBtn() {
+            if (!drawToggleBtn || !window.sfDrawingTool) return;
+            const active = !!window.sfDrawingTool.isOpen;
+            drawToggleBtn.classList.toggle('btn-primary', active);
+            drawToggleBtn.classList.toggle('btn-outline-primary', !active);
+            drawToggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+
         if (window.sfDrawingTool) {
             window.sfDrawingTool.init('single');
+            syncDrawToggleBtn();
         }
+
+        const qImg = document.getElementById('tekilQuestionImg');
+        if (qImg && window.sfDrawingTool) {
+            if (qImg.complete) {
+                window.sfDrawingTool.resizeCanvas();
+            } else {
+                qImg.addEventListener('load', function() {
+                    window.sfDrawingTool.resizeCanvas();
+                });
+            }
+        }
+
+        if (drawToggleBtn) {
+            drawToggleBtn.addEventListener('click', function() {
+                if (!window.sfDrawingTool) return;
+                window.sfDrawingTool.toggle();
+                syncDrawToggleBtn();
+            });
+        }
+
+        const fabBtn = document.getElementById('sfDrawingFab');
+        const closeDrawBtn = document.getElementById('sfDrawingClose');
+        if (fabBtn) fabBtn.addEventListener('click', function() { setTimeout(syncDrawToggleBtn, 0); });
+        if (closeDrawBtn) closeDrawBtn.addEventListener('click', function() { setTimeout(syncDrawToggleBtn, 0); });
+        document.addEventListener('keydown', function() { setTimeout(syncDrawToggleBtn, 0); });
 
         // İnteraktif şık seçimi
         const correctAnswer = {{ (soru.cevap or '')|upper|tojson }};
@@ -246,22 +295,18 @@
             });
         }
 
-        // Çözüm modalı açıldığında çözüm görselini yükle, kapanınca videoyu durdur
-        const cozumModal = document.getElementById('cozumModal');
-        if (cozumModal) {
-            cozumModal.addEventListener('show.bs.modal', function() {
-                cozumModal.querySelectorAll('img[data-src]').forEach(function(img) {
-                    img.src = img.dataset.src;
-                    img.removeAttribute('data-src');
-                });
+        // Çözüm modalı açıldığında çözüm görselini yükle, video modalı kapanınca videoyu durdur
+        document.addEventListener('show.bs.modal', function(event) {
+            event.target.querySelectorAll('img[data-src]').forEach(function(img) {
+                img.src = img.dataset.src;
+                img.removeAttribute('data-src');
             });
-            cozumModal.addEventListener('hidden.bs.modal', function() {
-                const vid = document.getElementById('cozumModalVideo');
-                if (vid && !vid.paused) {
-                    vid.pause();
-                }
+        });
+        document.addEventListener('hidden.bs.modal', function(event) {
+            event.target.querySelectorAll('video').forEach(function(vid) {
+                if (!vid.paused) vid.pause();
             });
-        }
+        });
 
         // Referans kodu kopyalama işlevi
         const refCodeSpan = document.getElementById('refCode-single');

@@ -262,6 +262,7 @@
 {% endblock %}
 
 {% block scripts %}
+{{ super() }}
 <script>
     // Global değişkenler
     let currentQuestion = 1;
@@ -299,11 +300,20 @@
         const questionId = button.dataset.question;
         const answer = button.dataset.answer;
         const answerInput = document.getElementById(`answer${questionId}`);
-        
+        const wasSelected = button.classList.contains('selected');
+
         // Önceki seçimi kaldır
         document.querySelectorAll(`.option-btn[data-question="${questionId}"]`)
             .forEach(btn => btn.classList.remove('selected'));
-        
+
+        if (wasSelected) {
+            // Aynı şıkka tekrar tıklanınca seçimi kaldır (boş bırak)
+            answerInput.value = '';
+            button.blur();
+            console.log(`Soru ${questionId}: seçim kaldırıldı (boş)`);
+            return;
+        }
+
         // Yeni seçimi işaretle
         button.classList.add('selected');
         answerInput.value = answer;

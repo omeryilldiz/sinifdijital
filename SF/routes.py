@@ -1384,7 +1384,6 @@ def ders(sinif_slug, ders_slug):
             sinif=sinif, 
             ders=ders_obj, 
             uniteler=uniteler_wrapped,
-            siniflar=Sinif.query.all(),  # Layout için gerekli
             title=f"{ders_obj.ders_adi} — {sinif.sinif}. Sınıf"
         )
     
@@ -1832,9 +1831,8 @@ def soru(sinif_slug, ders_slug, unite_slug, icerik_slug, soru_id):
         flash('Soru ile içerik uyumsuzluğu tespit edildi.', 'warning')
         return redirect(url_for('icerik', sinif_slug=sinif_slug, ders_slug=ders_slug, unite_slug=unite_slug, icerik_slug=icerik_slug))
     
-    siniflar = Sinif.query.all()
-    uniteler = Unite.query.filter_by(ders_id=ders.id).all()
-    return render_template('soru.html', siniflar=siniflar, soru=soru, ders=ders, uniteler=uniteler, sinif=sinif)
+    uniteler = get_ordered_uniteler(ders.id)
+    return render_template('soru.html', soru=soru, ders=ders, uniteler=uniteler, sinif=sinif)
 
 
 
@@ -1846,15 +1844,14 @@ def soru(sinif_slug, ders_slug, unite_slug, icerik_slug, soru_id):
 def soru_filtre(sinif_slug, ders_slug):
     sinif = Sinif.query.filter_by(slug=sinif_slug).first_or_404()
     ders = Ders.query.filter_by(slug=ders_slug, sinif_id=sinif.id).first_or_404()
-    siniflar = Sinif.query.all()
-    uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+    uniteler = get_ordered_uniteler(ders.id)
     unite_id = request.args.get('unite_id', type=int)
     icerik_id = request.args.get('icerik_id', type=int)
     adet = request.args.get('adet', type=int)
 
     icerikler = []
     if unite_id:
-        icerikler = Icerik.query.filter_by(unite_id=unite_id).all()
+        icerikler = get_ordered_icerikler(unite_id)
 
     # Soru filtreleme
     query = Soru.query.join(Unite, Soru.unite_id == Unite.id).filter(Unite.ders_id == ders.id)
@@ -1877,7 +1874,6 @@ def soru_filtre(sinif_slug, ders_slug):
         unite_id=unite_id,
         icerik_id=icerik_id,
         sorular=sorular,
-        siniflar=siniflar,
         adet=adet
     )
     
@@ -1914,7 +1910,6 @@ def soru_coz(sinif_slug, ders_slug):
     try:
         sinif = Sinif.query.filter_by(slug=sinif_slug).first_or_404()
         ders = Ders.query.filter_by(slug=ders_slug, sinif_id=sinif.id).first_or_404()
-        siniflar = Sinif.query.all()
         
         unite_id = request.args.get('unite_id', type=int)
         icerik_id = request.args.get('icerik_id', type=int)
@@ -2028,7 +2023,7 @@ def soru_coz(sinif_slug, ders_slug):
             for idx, soru in enumerate(sorular):
                 soru_no = idx + 1
                 verilen_cevap = cevaplar.get(soru_no, 'bos')
-                if verilen_cevap == 'bos':
+                if not verilen_cevap or str(verilen_cevap).strip().lower() == 'bos':
                     bos_sayisi += 1
                     puan = 0
                     sonuc = 'Boş'
@@ -2157,7 +2152,6 @@ def soru_coz(sinif_slug, ders_slug):
             sorular=sorular,
             sinif=sinif,
             ders=ders,
-            siniflar=siniflar,
             secenekler=secenekler,
             adet=adet,
             unite_id=unite_id,
@@ -2177,7 +2171,6 @@ def tekil_soru(sinif_slug, ders_slug, soru_id):
     ders = Ders.query.filter_by(slug=ders_slug, sinif_id=sinif.id).first_or_404()
     try:
         soru = Soru.query.get_or_404(soru_id)
-        siniflar = Sinif.query.order_by(Sinif.id).all()
         
         # Soru ile ders/sınıf uyumluluğunu kontrol et
         if soru.icerik.unite.ders_id != ders.id or soru.icerik.unite.ders.sinif_id != sinif.id:
@@ -2192,7 +2185,6 @@ def tekil_soru(sinif_slug, ders_slug, soru_id):
                             sinif=sinif,
                             ders=ders,
                             soru=soru,
-                            siniflar=siniflar,
                             secenekler=secenekler,
                             has_last_test_result=has_last_test_result)
                             

@@ -1101,6 +1101,50 @@ if (!csrfToken) {
     });
   }
 
+  // Uzun MathJax formüllerinin mobilde taşmasını önle (yatay kaydırılabilir kapsayıcı)
+  function initMathJaxOverflow() {
+    var body = document.getElementById('content-body');
+    if (!body) return;
+
+    function checkMathOverflow() {
+      var containers = body.querySelectorAll('mjx-container');
+      if (!containers.length) return;
+      var bodyW = body.clientWidth || 0;
+      containers.forEach(function(el) {
+        el.classList.remove('mjx-scrollable');
+        var parentW = el.parentElement ? el.parentElement.clientWidth : bodyW;
+        var availW = Math.min(bodyW || parentW, parentW || bodyW);
+        if (!availW) return;
+        var rectW = el.getBoundingClientRect ? el.getBoundingClientRect().width : 0;
+        var sw = el.scrollWidth || 0;
+        if (sw > availW + 2 || rectW > availW + 2) {
+          el.classList.add('mjx-scrollable');
+        }
+      });
+    }
+
+    var attempts = 0;
+    function waitForMathJax() {
+      if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise) {
+        window.MathJax.startup.promise.then(function() {
+          window.requestAnimationFrame(checkMathOverflow);
+        }).catch(function() {});
+        return;
+      }
+      if (attempts < 20) {
+        attempts++;
+        setTimeout(waitForMathJax, 250);
+      }
+    }
+
+    waitForMathJax();
+    var mjxResizeTimer = null;
+    window.addEventListener('resize', function() {
+      clearTimeout(mjxResizeTimer);
+      mjxResizeTimer = setTimeout(checkMathOverflow, 150);
+    }, { passive: true });
+  }
+
   function initContentEnhancements() {
     applyLazyToContentImgs();
     wrapContentTables();
@@ -1109,6 +1153,7 @@ if (!csrfToken) {
     initTableOfContents();
     initScrollProgressAndTopBtn();
     initKeyboardNav();
+    initMathJaxOverflow();
     if (typeof GLightbox !== 'undefined') initImageLightbox();
     else window.addEventListener('load', initImageLightbox);
   }
@@ -1195,7 +1240,24 @@ if (!csrfToken) {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   gap: 12px;
+}
+
+.content-pagination .nav-left,
+.content-pagination .nav-right {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+}
+
+.content-pagination .nav-left {
+  justify-content: flex-start;
+}
+
+.content-pagination .nav-right {
+  justify-content: flex-end;
 }
 
 .pagination-btn {
@@ -1209,7 +1271,9 @@ if (!csrfToken) {
   text-decoration: none;
   color: #1e293b;
   min-height: 52px;
-  max-width: 300px;
+  min-width: 0;
+  max-width: min(320px, 100%);
+  overflow: hidden;
   transition: all 0.25s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
@@ -1613,13 +1677,56 @@ html {
 
 /* ========== MATHJAX FORMÜL KAPSAYICILARI ========== */
 .content-body mjx-container[display="true"] {
+  display: block !important;
   overflow-x: auto !important;
   overflow-y: hidden !important;
   max-width: 100% !important;
-  padding: 0.5rem 0 !important;
+  padding: 0.5rem 0.25rem !important;
   margin: 1rem 0 !important;
   background: transparent !important;
   border: none !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 69, 124, 0.28) transparent;
+}
+
+.content-body mjx-container[display="true"].mjx-scrollable {
+  text-align: left !important;
+  padding: 0.6rem 0.75rem !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px;
+}
+
+.content-body mjx-container:not([display="true"]) {
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.content-body mjx-container:not([display="true"]).mjx-scrollable {
+  display: inline-block !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 69, 124, 0.28) transparent;
+}
+
+/* Kaydırılabilir formüllerde kenar gölge ipucu */
+.content-body mjx-container.mjx-scrollable {
+  background-color: #f8fafc !important;
+  background-image:
+    linear-gradient(to right, #f8fafc, #f8fafc),
+    linear-gradient(to right, #f8fafc, #f8fafc),
+    linear-gradient(to right, rgba(0, 69, 124, 0.14), rgba(0, 69, 124, 0)),
+    linear-gradient(to left, rgba(0, 69, 124, 0.14), rgba(0, 69, 124, 0)) !important;
+  background-position: left center, right center, left center, right center !important;
+  background-repeat: no-repeat !important;
+  background-size: 18px 100%, 18px 100%, 14px 100%, 14px 100% !important;
+  background-attachment: local, local, scroll, scroll !important;
 }
 
 /* ========== CKEDITOR RESİM STİLLERİ ========== */
@@ -2414,7 +2521,9 @@ html {
     padding: 6px 10px;
     gap: 6px;
     width: auto;
+    min-width: 0;
     max-width: 100%;
+    white-space: nowrap;
     border-radius: 999px;
   }
 
@@ -2445,12 +2554,31 @@ html {
   /* Alt pagination tam konu başlıklarıyla alt alta */
   .pagination-bottom .content-pagination {
     flex-direction: column;
+    align-items: stretch;
     gap: 10px;
+  }
+
+  .pagination-bottom .nav-left,
+  .pagination-bottom .nav-right {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .pagination-bottom .pagination-btn {
     max-width: 100%;
     width: 100%;
+    min-width: 0;
+  }
+
+  .pagination-bottom .pagination-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 
   .pagination-bottom .position-indicator-wrapper {
@@ -2561,6 +2689,14 @@ html {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  .content-body mjx-container {
+    font-size: 92% !important;
+  }
+
+  .content-body mjx-container[display="true"] {
+    font-size: 90% !important;
   }
 }
 </style>
