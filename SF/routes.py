@@ -1883,6 +1883,32 @@ def soru_filtre(sinif_slug, ders_slug):
     
     
     
+def _get_secenekler_for_sinif(sinif, extra_answer=None):
+    """Sınıf seviyesine göre şık listesini döndürür; varsa E cevabını ekler."""
+    sinif_adi = str(sinif.sinif).upper() if sinif and sinif.sinif is not None else ''
+    if sinif_adi in ['9', '10', '11', '12', 'AYT', 'TYT']:
+        secenekler = ['A', 'B', 'C', 'D', 'E']
+    else:
+        secenekler = ['A', 'B', 'C', 'D']
+    if extra_answer and str(extra_answer).upper() == 'E' and 'E' not in secenekler:
+        secenekler.append('E')
+    return secenekler
+
+
+def _load_last_test_result():
+    """Session'daki anahtardan son test sonucunu önbellekten (veya fallback session'dan) okur."""
+    result_key = session.get('last_test_result_key')
+    if result_key and cache:
+        try:
+            data = cache.get(result_key)
+            if isinstance(data, dict):
+                return data
+        except Exception as e:
+            app.logger.warning(f"Son test sonucu cache okuma hatası: {e}")
+    fallback = session.get('last_test_result_fallback')
+    return fallback if isinstance(fallback, dict) else None
+
+
 @app.route('/coz/<sinif_slug>/<ders_slug>', methods=['GET', 'POST'])
 def soru_coz(sinif_slug, ders_slug):
     try:
@@ -1960,13 +1986,7 @@ def soru_coz(sinif_slug, ders_slug):
                 return redirect(url_for('ilerleme_patikasi'))
         sorular = query.order_by(func.random()).limit(adet).all()
 
-        sinif_adi = str(sinif.sinif).upper()
-        if sinif_adi in ['5', '6', '7', '8', 'LGS']:
-            secenekler = ['A', 'B', 'C', 'D']
-        elif sinif_adi in ['9', '10', '11', '12', 'AYT', 'TYT']:
-            secenekler = ['A', 'B', 'C', 'D', 'E']
-        else:
-            secenekler = ['A', 'B', 'C', 'D']
+        secenekler = _get_secenekler_for_sinif(sinif)
 
         if not sorular:
             flash('Seçilen kriterlere uygun soru bulunamadı.', 'warning')
@@ -2083,6 +2103,32 @@ def soru_coz(sinif_slug, ders_slug):
 
             # 🧹 Session temizle
             session.pop('aktif_sorular', None)
+
+            # Son test sonucunu önbellekte sakla ("Tekrar Çöz" sonrası geri dönüş için)
+            result_payload = {
+                'toplam_soru': len(sorular),
+                'dogru_sayisi': dogru_sayisi,
+                'yanlis_sayisi': yanlis_sayisi,
+                'bos_sayisi': bos_sayisi,
+                'toplam_puan': toplam_puan,
+                'toplam_sure': harcanan_sure,
+                'sonuclar': sonuclar,
+                'sinif_slug': sinif.slug,
+                'ders_slug': ders.slug,
+            }
+            result_key = f"last_test_result:{secrets.token_urlsafe(16)}"
+            cached_ok = False
+            if cache:
+                try:
+                    cached_ok = bool(cache.set(result_key, result_payload, timeout=3600))
+                except Exception as e:
+                    app.logger.warning(f"Son test sonucu cache yazma hatası: {e}")
+            if cached_ok:
+                session['last_test_result_key'] = result_key
+                session.pop('last_test_result_fallback', None)
+            else:
+                session.pop('last_test_result_key', None)
+                session['last_test_result_fallback'] = result_payload
             
             return render_template(
                 'soru_sonuc.html',
@@ -2137,18 +2183,52 @@ def tekil_soru(sinif_slug, ders_slug, soru_id):
         if soru.icerik.unite.ders_id != ders.id or soru.icerik.unite.ders.sinif_id != sinif.id:
             flash('Soru ile seçilen ders/sınıf uyumsuz.', 'danger')
             return redirect(url_for('home'))
+
+        secenekler = _get_secenekler_for_sinif(sinif, extra_answer=soru.cevap)
+        has_last_test_result = _load_last_test_result() is not None
         
         # GET isteği - Soruyu göster
         return render_template('tekil_soru.html',
                             sinif=sinif,
                             ders=ders,
                             soru=soru,
-                            siniflar=siniflar)
+                            siniflar=siniflar,
+                            secenekler=secenekler,
+                            has_last_test_result=has_last_test_result)
                             
     except Exception as e:
         app.logger.error(f"Tekil soru hatası: {str(e)}")
         flash('Soru yüklenirken bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.', 'danger')
         return redirect(url_for('home'))
+
+
+@app.route('/test-sonucu', methods=['GET'])
+def son_test_sonucu():
+    """Tekrar Çöz ekranından son test sonuçları sayfasına geri dönüş sağlar."""
+    result_payload = _load_last_test_result()
+    if not result_payload:
+        flash('Son test sonucu bulunamadı veya süresi doldu.', 'info')
+        return redirect(url_for('home'))
+
+    sinif = Sinif.query.filter_by(slug=result_payload.get('sinif_slug')).first()
+    ders = Ders.query.filter_by(
+        slug=result_payload.get('ders_slug'),
+        sinif_id=sinif.id
+    ).first() if sinif else None
+
+    return render_template(
+        'soru_sonuc.html',
+        toplam_soru=result_payload.get('toplam_soru', 0),
+        dogru_sayisi=result_payload.get('dogru_sayisi', 0),
+        yanlis_sayisi=result_payload.get('yanlis_sayisi', 0),
+        bos_sayisi=result_payload.get('bos_sayisi', 0),
+        toplam_puan=result_payload.get('toplam_puan', 0),
+        toplam_sure=result_payload.get('toplam_sure', 0),
+        sonuclar=result_payload.get('sonuclar', []),
+        sinif=sinif,
+        ders=ders,
+        is_revisit=True
+    )
     
     
     

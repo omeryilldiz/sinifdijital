@@ -1134,8 +1134,10 @@ if (!csrfToken) {
 /* ========== ANA WRAPPER ========== */
 .icerik-wrapper {
   display: flex;
-  gap: 20px;
-  max-width: 100%;
+  gap: 24px;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
   align-items: stretch; 
 }
 
@@ -1468,7 +1470,7 @@ html {
   line-height: 1.85;
   font-size: 1.06rem;
   color: #2d3748;
-  max-width: 78ch;
+  max-width: 100%;
 }
 
 .content-body h2,
@@ -2211,12 +2213,15 @@ html {
 
 .pdf-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 14px;
 }
 
 .pdf-item {
   display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -2272,6 +2277,12 @@ html {
   color: #64748b;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 0;
+}
+
+.pdf-action {
+  flex-shrink: 0;
 }
 
 /* ========== SAĞ REKLAM KOLONU (160px) ========== */
@@ -2507,8 +2518,49 @@ html {
     width: 100% !important;
   }
 
+  .pdf-section {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
   .pdf-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdf-item {
+    padding: 12px;
+  }
+
+  .pdf-item-inner {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .pdf-icon-box {
+    width: 38px;
+    height: 38px;
+    font-size: 1.25rem;
+  }
+
+  .pdf-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .pdf-action {
+    width: 100%;
+  }
+
+  .pdf-action .btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 </style>

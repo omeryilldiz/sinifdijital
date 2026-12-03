@@ -17,6 +17,40 @@
         box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
     }
 
+    .option-btn {
+        min-width: 60px;
+        height: 60px;
+        margin: 5px;
+        border: 2px solid #dee2e6;
+        border-radius: 50%;
+        background: white;
+        transition: all 0.2s;
+        font-size: 1.2rem;
+        font-weight: bold;
+        color: #1e293b;
+        cursor: pointer;
+    }
+
+    .option-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        border-color: #0d6efd;
+    }
+
+    .option-btn.correct {
+        background: #198754;
+        color: #ffffff;
+        border-color: #198754;
+        box-shadow: 0 3px 10px rgba(25, 135, 84, 0.3);
+    }
+
+    .option-btn.wrong {
+        background: #dc3545;
+        color: #ffffff;
+        border-color: #dc3545;
+        box-shadow: 0 3px 10px rgba(220, 53, 69, 0.3);
+    }
+
     @media (max-width: 768px) {
         .question-image-container {
             height: 60vh;
@@ -57,21 +91,95 @@
                 {% endif %}
             </div>
 
-            <!-- Doğru Cevap -->
-            <div class="card bg-success text-white">
-                <div class="card-body text-center">
-                    <h5 class="card-title">Doğru Cevap</h5>
-                    <h2 class="mb-0">{{ soru.cevap }}</h2>
+            <!-- İnteraktif Test Şıkları -->
+            <div class="options text-center mt-3">
+                <p class="text-muted small mb-2">Cevabınızı görmek için bir şık seçin</p>
+                <div class="d-flex justify-content-center flex-wrap gap-2" id="retryOptions">
+                    {% for option in secenekler %}
+                    <button type="button"
+                            class="option-btn"
+                            data-answer="{{ option }}">
+                        {{ option }}
+                    </button>
+                    {% endfor %}
+                </div>
+                <div id="retryFeedback" class="alert d-none mt-3 mb-0 mx-auto" style="max-width: 480px;" role="alert">
+                    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                        <span id="retryFeedbackText" class="fw-semibold"></span>
+                        <button type="button" id="retryResetBtn" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Tekrar Dene
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Geri Dönüş Butonu -->
-    <div class="text-center">
-        <a href="{{ url_for('home') }}" class="btn btn-secondary">
-            <i class="bi bi-arrow-left"></i> Ana Sayfaya Dön
+    <!-- Alt Aksiyon Butonları -->
+    <div class="d-flex justify-content-center flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#cozumModal">
+            <i class="bi bi-lightbulb me-1"></i> Çözümü Gör
+        </button>
+        {% if has_last_test_result %}
+        <a href="{{ url_for('son_test_sonucu') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Test Sonuçlarına Geri Dön
         </a>
+        {% else %}
+        <a href="{{ url_for('soru_filtre', sinif_slug=sinif.slug, ders_slug=ders.slug) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Testlere Dön
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Çözüm Açılır Penceresi (Modal) -->
+<div class="modal fade" id="cozumModal" tabindex="-1" aria-labelledby="cozumModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cozumModalLabel">
+                    <i class="bi bi-lightbulb text-warning me-2"></i>Soru Çözümü
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div class="mb-3">
+                    <span class="badge bg-success fs-6 px-3 py-2">
+                        Doğru Cevap: {{ soru.cevap }}
+                    </span>
+                </div>
+
+                {% if soru.cozum_resim %}
+                <div class="mb-3">
+                    <img data-src="{{ url_for('static', filename='cozum_uploads/' ~ soru.cozum_resim) }}"
+                         src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                         class="img-fluid rounded border" style="max-height: 65vh;" alt="Soru çözümü" decoding="async"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <div style="display: none;" class="alert alert-danger mt-2 mb-0">
+                        <i class="bi bi-exclamation-triangle me-1"></i> Çözüm resmi yüklenemedi.
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if soru.video_path %}
+                <div class="mb-2">
+                    <video id="cozumModalVideo" controls class="img-fluid rounded" style="max-height: 65vh;">
+                        <source src="{{ url_for('static', filename='video_uploads/' ~ soru.video_path) }}" type="video/mp4">
+                        Tarayıcınız video oynatmayı desteklemiyor.
+                    </video>
+                </div>
+                {% endif %}
+
+                {% if not soru.cozum_resim and not soru.video_path %}
+                <p class="text-muted mb-0 py-3">
+                    Bu soru için görsel veya video çözüm henüz eklenmemiştir.
+                </p>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Kapat</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -84,6 +192,75 @@
     document.addEventListener("DOMContentLoaded", function() {
         if (window.sfDrawingTool) {
             window.sfDrawingTool.init('single');
+        }
+
+        // İnteraktif şık seçimi
+        const correctAnswer = {{ (soru.cevap or '')|upper|tojson }};
+        const optionButtons = document.querySelectorAll('#retryOptions .option-btn');
+        const feedbackBox = document.getElementById('retryFeedback');
+        const feedbackText = document.getElementById('retryFeedbackText');
+        const resetBtn = document.getElementById('retryResetBtn');
+        let answered = false;
+
+        optionButtons.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                if (answered) return;
+                answered = true;
+                const chosen = (this.dataset.answer || '').toUpperCase();
+                const isCorrect = chosen === correctAnswer;
+
+                optionButtons.forEach(function(b) {
+                    const ans = (b.dataset.answer || '').toUpperCase();
+                    if (ans === correctAnswer) {
+                        b.classList.add('correct');
+                    } else if (b === btn && !isCorrect) {
+                        b.classList.add('wrong');
+                    }
+                    b.disabled = true;
+                });
+
+                if (feedbackBox && feedbackText) {
+                    feedbackBox.classList.remove('d-none', 'alert-success', 'alert-danger');
+                    if (isCorrect) {
+                        feedbackBox.classList.add('alert-success');
+                        feedbackText.textContent = 'Tebrikler! Doğru cevap: ' + correctAnswer;
+                    } else {
+                        feedbackBox.classList.add('alert-danger');
+                        feedbackText.textContent = 'Yanlış cevap (' + chosen + '). Doğru cevap: ' + correctAnswer;
+                    }
+                }
+            });
+        });
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function() {
+                answered = false;
+                optionButtons.forEach(function(b) {
+                    b.classList.remove('correct', 'wrong');
+                    b.disabled = false;
+                });
+                if (feedbackBox) {
+                    feedbackBox.classList.add('d-none');
+                    feedbackBox.classList.remove('alert-success', 'alert-danger');
+                }
+            });
+        }
+
+        // Çözüm modalı açıldığında çözüm görselini yükle, kapanınca videoyu durdur
+        const cozumModal = document.getElementById('cozumModal');
+        if (cozumModal) {
+            cozumModal.addEventListener('show.bs.modal', function() {
+                cozumModal.querySelectorAll('img[data-src]').forEach(function(img) {
+                    img.src = img.dataset.src;
+                    img.removeAttribute('data-src');
+                });
+            });
+            cozumModal.addEventListener('hidden.bs.modal', function() {
+                const vid = document.getElementById('cozumModalVideo');
+                if (vid && !vid.paused) {
+                    vid.pause();
+                }
+            });
         }
 
         // Referans kodu kopyalama işlevi

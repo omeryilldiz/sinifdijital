@@ -271,6 +271,7 @@
 {% endif %}
 
 <script>
+{% if not is_revisit %}
 // Test tamamlama olayını GA4'e gönder
 if (typeof window.sfTrackEvent === 'function') {
     var _totalQ = {{ (toplam_soru or 0)|int }};
@@ -287,6 +288,7 @@ if (typeof window.sfTrackEvent === 'function') {
         points_earned: {{ (toplam_puan or 0)|int }}
     });
 }
+{% endif %}
 
 // Modal açıldığında data-src → src swap (lazy loading)
 document.addEventListener('show.bs.modal', function(event) {
