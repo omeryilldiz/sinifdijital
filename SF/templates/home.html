@@ -1,22 +1,231 @@
 {% extends "layout.html"%}
 
-{% block title %}Sınıf Dijital | İlkokul, Ortaokul ve Lise Ders Notları ve Testler{% endblock %}
-{% block meta_description %}İlkokul, ortaokul, lise, LGS ve YKS (TYT-AYT) öğrencileri için ücretsiz konu anlatımları, ders notları, çözümlü test soruları ve video çözümleri Sınıf Dijital'de.{% endblock %}
+{% block title %}Sınıf Dijital | Ortaokul, Lise, LGS ve YKS Ders Notları ve Testler{% endblock %}
+{% block meta_description %}Ortaokul, lise, LGS ve YKS (TYT-AYT) öğrencileri için ücretsiz konu anlatımları, PDF ders notları, çözümlü test soruları ve YouTube ders videoları Sınıf Dijital'de.{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .sd-features {
+        background: #FFFFFF;
+        padding: 4.5rem 0;
+    }
+
+    .sd-features-heading {
+        font-family: 'Montserrat', sans-serif;
+        font-size: clamp(1.6rem, 2.6vw, 2.15rem);
+        font-weight: 700;
+        color: #00457C;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        margin-bottom: 0.75rem;
+    }
+
+    .sd-features-heading-accent {
+        color: #00A5AD;
+    }
+
+    .sd-features-lead {
+        color: #475569;
+        font-size: 1.02rem;
+        line-height: 1.65;
+        max-width: 660px;
+        margin: 0 auto;
+    }
+
+    .sd-bento-frame {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    .sd-bento-cell {
+        border-radius: 16px;
+        border: 1px solid transparent;
+        padding: 1.75rem;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .sd-bento-cell:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .sd-bento-cell--featured {
+        grid-column: span 2;
+        padding: 2rem;
+    }
+
+    .sd-card--blue {
+        background: linear-gradient(145deg, #EFF6FF 0%, #DBEAFE 100%);
+        border-color: #BFDBFE;
+    }
+
+    .sd-card--blue .sd-cell-title,
+    .sd-card--blue .sd-cell-link {
+        color: #00457C;
+    }
+
+    .sd-card--teal {
+        background: linear-gradient(145deg, #ECFEFF 0%, #CCFBF1 100%);
+        border-color: #99F6E4;
+    }
+
+    .sd-card--teal .sd-cell-title,
+    .sd-card--teal .sd-cell-link {
+        color: #0F766E;
+    }
+
+    .sd-card--amber {
+        background: linear-gradient(145deg, #FFFBEB 0%, #FEF3C7 100%);
+        border-color: #FDE68A;
+    }
+
+    .sd-card--amber .sd-cell-title {
+        color: #92400E;
+    }
+
+    .sd-card--rose {
+        background: linear-gradient(145deg, #FFF1F2 0%, #FFE4E6 100%);
+        border-color: #FECDD3;
+    }
+
+    .sd-card--rose .sd-cell-title {
+        color: #9F1239;
+    }
+
+    .sd-card--emerald {
+        background: linear-gradient(145deg, #ECFDF5 0%, #D1FAE5 100%);
+        border-color: #A7F3D0;
+    }
+
+    .sd-card--emerald .sd-cell-title {
+        color: #065F46;
+    }
+
+    .sd-card--indigo {
+        background: linear-gradient(145deg, #EEF2FF 0%, #E0E7FF 100%);
+        border-color: #C7D2FE;
+    }
+
+    .sd-card--indigo .sd-cell-title {
+        color: #3730A3;
+    }
+
+    .sd-cell-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: #FFFFFF;
+        border: 1px solid rgba(15, 23, 42, 0.06);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.15rem;
+        transition: transform 0.22s ease;
+    }
+
+    .sd-bento-cell:hover .sd-cell-icon {
+        transform: scale(1.04);
+    }
+
+    .sd-cell-title {
+        font-size: 1.08rem;
+        font-weight: 700;
+        color: #00457C;
+        line-height: 1.35;
+        margin-bottom: 0.55rem;
+    }
+
+    .sd-bento-cell--featured .sd-cell-title {
+        font-size: 1.25rem;
+    }
+
+    .sd-cell-desc {
+        font-size: 0.92rem;
+        line-height: 1.65;
+        color: #334155;
+        margin-bottom: 0;
+    }
+
+    .sd-bento-cell--featured .sd-cell-desc {
+        margin-bottom: 1.25rem;
+    }
+
+    .sd-cell-link {
+        margin-top: auto;
+        padding-top: 0.9rem;
+        border-top: 1px solid rgba(15, 23, 42, 0.08);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #00457C;
+        text-decoration: none;
+        transition: color 0.2s ease;
+    }
+
+    .sd-cell-link i {
+        transition: transform 0.2s ease;
+    }
+
+    .sd-cell-link:hover {
+        color: #00A5AD;
+    }
+
+    .sd-card--teal .sd-cell-link:hover {
+        color: #00457C;
+    }
+
+    .sd-cell-link:hover i {
+        transform: translateX(4px);
+    }
+
+    @media (max-width: 991.98px) {
+        .sd-bento-frame {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .sd-bento-frame {
+            grid-template-columns: 1fr;
+        }
+
+        .sd-bento-cell--featured {
+            grid-column: span 1;
+            padding: 1.5rem;
+        }
+
+        .sd-bento-cell {
+            padding: 1.5rem;
+        }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 <!-- Hero Section Carousel -->
-<section class="hero-section py-5 bg-light" style="max-height: 60vh; overflow: hidden;">
+<section class="hero-section py-5 bg-light">
     <div id="heroCarousel" class="carousel slide" data-bs-ride="carousel">
         <div class="carousel-inner">
             {% for slide in slides %}
-            <div class="carousel-item {% if loop.first %}active{% endif %}" style="max-height: 50vh;">
+            <div class="carousel-item {% if loop.first %}active{% endif %}">
                 <div class="container h-100">
                     <div class="row align-items-center h-100">
                         <div class="col-lg-6 mb-4 mb-lg-0">
                             {% if slide.badge_text %}
                             <span class="badge {{ slide.badge_color or 'bg-danger' }} mb-2 py-2 px-3">{{ slide.badge_text }}</span>
                             {% endif %}
+                            {% if loop.first %}
                             <h1 class="display-5 fw-bold text-primary mb-2">{{ slide.title | safe }}</h1>
+                            {% else %}
+                            <h2 class="display-5 fw-bold text-primary mb-2">{{ slide.title | safe }}</h2>
+                            {% endif %}
                             <p class="lead mb-3">{{ slide.description }}</p>
                             {% if slide.button_text %}
                             <a href="{{ slide.button_url or '#' }}" class="btn btn-primary btn-lg px-4">{{ slide.button_text }}</a>
@@ -32,7 +241,7 @@
             </div>
             {% else %}
             <!-- Hiç slayt yoksa varsayılan göster -->
-            <div class="carousel-item active" style="max-height: 50vh;">
+            <div class="carousel-item active">
                 <div class="container h-100">
                     <div class="row align-items-center h-100">
                         <div class="col-lg-6 mb-4 mb-lg-0">
@@ -42,7 +251,7 @@
                             <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg px-4">Hemen Başla</a>
                         </div>
                         <div class="col-lg-6 text-center d-none d-lg-block">
-                            <img src="{{ url_for('static', filename='img/hero-image.jpg') }}" class="img-fluid rounded shadow-lg" alt="Eğitim Platformu" style="max-height: 45vh; object-fit: contain;" fetchpriority="high">
+                            <img src="{{ url_for('static', filename='img/hero-image.webp') }}" width="1200" height="801" class="img-fluid rounded shadow-lg" alt="Eğitim Platformu" style="max-height: 45vh; width: auto; object-fit: contain;" fetchpriority="high">
                         </div>
                     </div>
                 </div>
@@ -67,171 +276,102 @@
 
 
 <!-- Özellikler Bölümü -->
-<section class="features py-5">
+<section class="sd-features">
     <div class="container">
         <div class="text-center mb-5">
-            <h2 class="fw-bold">Neden Bizi Tercih Etmelisiniz?</h2>
-            <p class="lead text-muted">Eğitim yolculuğunuzu kolaylaştıran benzersiz özellikler</p>
+            <h2 class="sd-features-heading"><span class="sd-features-heading-accent">Ücretsiz</span> Konu Anlatımı, PDF Ders Notları ve <span class="sd-features-heading-accent">Çözümlü Testler</span></h2>
+            <p class="sd-features-lead">Ortaokuldan liseye, LGS’den YKS’ye (TYT-AYT) kadar ihtiyacın olan her kaynak tek çatı altında; sade, güncel ve tamamen ücretsiz.</p>
         </div>
-        
-        <div class="row g-4">
-            <!-- Özellik 1: Test Sistemi -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-primary bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-clipboard-check text-primary fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Akıllı Test Sistemi</h3>
-                        <p class="card-text">Sınıf ve konulara göre kategorize edilmiş testler ile bilginizi ölçün, anında geri bildirim alın ve eksik konuları tespit edin.</p>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Özellik 2: Ders İçerikleri -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-success bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-journal-richtext text-success fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Zengin İçerik Kütüphanesi</h3>
-                        <p class="card-text">Binlerce video ders, PDF ders notları ve interaktif içerikle konuları derinlemesine öğrenin ve pekiştirin.</p>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Özellik 3: Kişisel Dashboard -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-warning bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-speedometer2 text-warning fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Kişiselleştirilmiş Dashboard</h3>
-                        <p class="card-text">Size özel hazırlanan çalışma alanıyla günlük ilerlemelerinizi takip edin, performansınızı görün ve çalışmalarınızı planlayın.</p>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Özellik 4: İstatistikler -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-info bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-graph-up text-info fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Detaylı İstatistikler</h3>
-                        <p class="card-text">Zaman içindeki gelişiminizi, güçlü ve geliştirmeniz gereken alanlarınızı görsel grafiklerle analiz edin.</p>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Özellik 5: Mesajlaşma -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-danger bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-chat-dots text-danger fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Etkileşimli İletişim</h3>
-                        <p class="card-text">Tüm duyuruları ve sistem mesajlarını dijital olarak takip edin, platformdaki gelişmelerden anında haberdar olun.</p>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Özellik 6: Profil -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-secondary bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-person-check text-secondary fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Kişiselleştirilmiş Öğrenme</h3>
-                        <p class="card-text">Öğrenme stilinize ve hızınıza uygun içeriklerle verimli çalışma alışkanlıkları geliştirin ve potansiyelinizi keşfedin.</p>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Navigasyon Kolaylığı -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-primary bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-grid-3x3-gap text-primary fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Kolay Navigasyon Sistemi</h3>
-                        <p class="card-text">Tüm içerikler sınıf ve ders bazında düzenlenmiş olup, aradığınız konuya saniyeler içinde ulaşabilirsiniz.</p>
-                    </div>
-                </div>
-            </div>
+        <div class="sd-bento-frame">
+            <!-- Öne Çıkan Modül 1: Konu Anlatımları -->
+            <article class="sd-bento-cell sd-bento-cell--featured sd-card--blue">
+                <span class="sd-cell-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v16H4.5A2.5 2.5 0 0 0 2 21V5.5Z" stroke="#00457C"/>
+                        <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v16h7.5a2.5 2.5 0 0 1 2.5 2V5.5Z" stroke="#00457C"/>
+                        <path d="M15.5 3v6.5l1.75-1.25L19 9.5V3" stroke="#00A5AD" fill="rgba(0, 165, 173, 0.18)"/>
+                    </svg>
+                </span>
+                <h3 class="sd-cell-title">Müfredata Uygun Konu Anlatımları</h3>
+                <p class="sd-cell-desc">Ortaokul (5–8), lise (9–12), LGS ve YKS (TYT-AYT) konularını yalın anlatımlarla hızlıca kavra; eksik kalan hiçbir yer bırakma.</p>
 
-            <!-- Sıralama Sistemi -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-success bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-trophy text-success fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Rekabetçi Sıralama</h3>
-                        <p class="card-text">Kazandığınız puanlarla sınıf, okul ve il bazında sıralamanızı görün, arkadaşlarınızla rekabet edin.</p>
-                    </div>
-                </div>
-            </div>
+                <a href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('how_it_works') }}" class="sd-cell-link">
+                    {{ 'Derslerine git' if current_user.is_authenticated else 'Nasıl çalıştığını gör' }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </article>
 
-            <!-- Premium İçerikler Ücretsiz -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-danger bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-currency-dollar text-danger fs-4 position-relative">
-                                <i class="bi bi-slash-circle position-absolute" style="font-size: 1.4rem; top: -8px; left: -4px;"></i>
-                            </i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">%100 Ücretsiz İçerik</h3>
-                        <p class="card-text">Tamamen ücretsiz erişin. Hiçbir gizli ödeme yok!</p>
-                    </div>
-                </div>
-            </div>
+            <!-- Öne Çıkan Modül 2: Çözümlü Test Soruları -->
+            <article class="sd-bento-cell sd-bento-cell--featured sd-card--teal">
+                <span class="sd-cell-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="3" width="16" height="18" rx="3" stroke="#0F766E"/>
+                        <path d="M8.5 9.5l2 2 4.5-4.5" stroke="#00A5AD"/>
+                        <path d="M8.5 15h7" stroke="#0F766E"/>
+                    </svg>
+                </span>
+                <h3 class="sd-cell-title">Çözümlü Test Soruları</h3>
+                <p class="sd-cell-desc">Ünite ve konu bazlı ücretsiz online testlerle kendini sına; anında doğru-yanlış sonucunu gör, eksik konularını saniyeler içinde yakala.</p>
 
-            <!-- Özellik: YouTube Videoları -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-danger bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-youtube text-danger fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">YouTube Videoları</h3>
-                        <p class="card-text">En iyi öğretmenlerden ders anlatımlarıyla konuları kolayca öğrenin.</p>
-                    </div>
-                </div>
-            </div>
+                <a href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('register') }}" class="sd-cell-link">
+                    Hemen test çöz <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </article>
 
-            <!-- Özellik: PDF Ders Notları -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-warning bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-file-earmark-text text-warning fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">PDF Ders Notları</h3>
-                        <p class="card-text">Her konu için indirilebilir PDF ders notlarıyla öğrenmeyi pekiştirin.</p>
-                    </div>
-                </div>
-            </div>
+            <!-- Destekleyici Modül 3 -->
+            <article class="sd-bento-cell sd-card--amber">
+                <span class="sd-cell-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="#92400E"/>
+                        <path d="M14 3v5h5" stroke="#92400E"/>
+                        <path d="M9 13h6M9 17h4" stroke="#D97706"/>
+                    </svg>
+                </span>
+                <h3 class="sd-cell-title">İndirilebilir PDF Ders Notları</h3>
+                <p class="sd-cell-desc">Yazılı ve deneme öncesi uzun sayfalar arasında kaybolma; her konunun özet PDF ders notunu indir, istediğin an tekrar et.</p>
+            </article>
 
-            <!-- Özellik: Konu Anlatımları -->
-            <div class="col-md-6 col-lg-4">
-                <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="feature-icon bg-success bg-opacity-10 p-3 rounded mb-3">
-                            <i class="bi bi-book text-success fs-4"></i>
-                        </div>
-                        <h3 class="h5 card-title fw-bold">Kapsamlı Konu Anlatımları</h3>
-                        <p class="card-text">Her seviyeye uygun detaylı konu anlatımlarıyla eksiklerinizi tamamlayın.</p>
-                    </div>
-                </div>
-            </div>
+            <!-- Destekleyici Modül 4 -->
+            <article class="sd-bento-cell sd-card--rose">
+                <span class="sd-cell-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="5" width="18" height="14" rx="4" stroke="#9F1239"/>
+                        <path d="M10 9.5l5.5 2.5-5.5 2.5V9.5Z" stroke="#E11D48" fill="rgba(225, 29, 72, 0.18)"/>
+                    </svg>
+                </span>
+                <h3 class="sd-cell-title">Konuya Özel YouTube Ders Videoları</h3>
+                <p class="sd-cell-desc">Her konu için özenle derlenmiş YouTube ders videolarıyla takıldığın noktaları izleyerek pekiştir.</p>
+            </article>
+
+            <!-- Destekleyici Modül 5 -->
+            <article class="sd-bento-cell sd-card--emerald">
+                <span class="sd-cell-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 20h16" stroke="#065F46"/>
+                        <path d="M7 16v-4" stroke="#065F46"/>
+                        <path d="M12 16V9" stroke="#065F46"/>
+                        <path d="M17 16V6" stroke="#059669"/>
+                        <circle cx="17" cy="5.5" r="1.5" fill="#059669"/>
+                    </svg>
+                </span>
+                <h3 class="sd-cell-title">Kişisel İlerleme ve Başarı Takibi</h3>
+                <p class="sd-cell-desc">Günlük ve haftalık grafiklerle temponu gör; hangi derste öndesin, hangisine biraz daha zaman ayırmalısın anında fark et.</p>
+            </article>
+
+            <!-- Destekleyici Modül 6 -->
+            <article class="sd-bento-cell sd-card--indigo">
+                <span class="sd-cell-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 20h16" stroke="#3730A3"/>
+                        <rect x="5" y="13" width="4" height="7" rx="1" stroke="#3730A3"/>
+                        <rect x="10" y="9" width="4" height="11" rx="1" stroke="#4F46E5" fill="rgba(79, 70, 229, 0.16)"/>
+                        <rect x="15" y="15" width="4" height="5" rx="1" stroke="#3730A3"/>
+                        <path d="M12 3.5l.7 1.4 1.55.22-1.12 1.1.26 1.53L12 7l-1.39.75.26-1.53-1.12-1.1 1.55-.22L12 3.5Z" fill="#4F46E5"/>
+                    </svg>
+                </span>
+                <h3 class="sd-cell-title">Sıralama ve %100 Ücretsiz Erişim</h3>
+                <p class="sd-cell-desc">Sınıf, okul ve il sıralamalarında yükselirken motivasyonunu canlı tut — abonelik yok, gizli ücret yok, her şey herkese açık.</p>
+            </article>
         </div>
     </div>
 </section>
@@ -241,89 +381,44 @@
     <div class="container">
         <div class="text-center mb-5">
             <h2 class="fw-bold">Nasıl Çalışır?</h2>
-            <p class="lead text-muted">Sadece dört adımda başarıya ulaşın</p>
+            <p class="lead text-muted">Sadece dört adımda düzenli çalışmaya başla</p>
         </div>
 
         <div class="row g-4 justify-content-center">
             <div class="col-md-3">
                 <div class="text-center">
                     <div class="step-icon mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 80px; height: 80px; background: #00457C;">
-                        <h3 class="mb-0">1</h3>
+                        <span class="fs-3 fw-bold mb-0">1</span>
                     </div>
-                    <h4>Hesap Oluşturun</h4>
-                    <p class="text-muted">Kolay ve hızlı kayıt süreciyle platformumuza üye olun.</p>
+                    <h3 class="h4">Hesabını Oluştur</h3>
+                    <p class="text-muted">Saniyeler içinde ücretsiz üye ol ve sınıfını seç.</p>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="text-center">
                     <div class="step-icon mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 80px; height: 80px; background: #00457C;">
-                        <h3 class="mb-0">2</h3>
+                        <span class="fs-3 fw-bold mb-0">2</span>
                     </div>
-                    <h4>İçerikleri Keşfedin</h4>
-                    <p class="text-muted">Ders videolarını izleyin ve konuları derinlemesine öğrenin.</p>
+                    <h3 class="h4">Konuları Keşfet</h3>
+                    <p class="text-muted">Konu anlatımları, PDF ders notları ve YouTube videolarıyla eksiklerini tamamla.</p>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="text-center">
                     <div class="step-icon mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 80px; height: 80px; background: #00457C;">
-                        <h3 class="mb-0">3</h3>
+                        <span class="fs-3 fw-bold mb-0">3</span>
                     </div>
-                    <h4>Testleri Çözün</h4>
-                    <p class="text-muted">Konulara göre testler çözerek bilginizi pekiştirin.</p>
+                    <h3 class="h4">Testleri Çöz</h3>
+                    <p class="text-muted">Ünite ve konu bazlı testlerle öğrendiklerini hemen pekiştir.</p>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="text-center">
                     <div class="step-icon mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 80px; height: 80px; background: #00457C;">
-                        <h3 class="mb-0">4</h3>
+                        <span class="fs-3 fw-bold mb-0">4</span>
                     </div>
-                    <h4>Gelişiminizi Takip Edin</h4>
-                    <p class="text-muted">İstatistiklerle güçlü ve zayıf yönlerinizi analiz edin.</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-
-
-<!-- Sınıf ve Sınav Türleri -->
-<section class="py-5">
-    <div class="container">
-        <div class="text-center mb-5">
-            <h2 class="fw-bold">Tüm Sınıf ve Sınav Türleri</h2>
-            <p class="lead text-muted">İhtiyacınız olan her içerik, tek bir platformda</p>
-        </div>
-        
-        <div class="row g-4 text-center justify-content-center">
-            <div class="col-md-4 col-lg-2">
-                <div class="p-3 border bg-light rounded-3 h-100">
-                    <h5 class="fw-bold">Ortaokul</h5>
-                    <p class="small mb-0">5-6-7-8- Sınıflar</p>
-                </div>
-            </div>
-            <div class="col-md-4 col-lg-2">
-                <div class="p-3 border bg-light rounded-3 h-100">
-                    <h5 class="fw-bold">LGS</h5>
-                    <p class="small mb-0">Liselere Giriş Sınavı</p>
-                </div>
-            </div>
-            <div class="col-md-4 col-lg-2">
-                <div class="p-3 border bg-light rounded-3 h-100">
-                    <h5 class="fw-bold">Lise</h5>
-                    <p class="small mb-0">9-10-11-12. Sınıflar</p>
-                </div>
-            </div>
-            <div class="col-md-4 col-lg-2">
-                <div class="p-3 border bg-light rounded-3 h-100">
-                    <h5 class="fw-bold">TYT</h5>
-                    <p class="small mb-0">Temel Yeterlilik Testi</p>
-                </div>
-            </div>
-            <div class="col-md-4 col-lg-2">
-                <div class="p-3 border bg-light rounded-3 h-100">
-                    <h5 class="fw-bold">AYT</h5>
-                    <p class="small mb-0">Alan Yeterlilik Testi</p>
+                    <h3 class="h4">Gelişimini Takip Et</h3>
+                    <p class="text-muted">İstatistiklerle güçlü ve geliştirilmesi gereken konularını analiz et.</p>
                 </div>
             </div>
         </div>
@@ -331,35 +426,35 @@
 </section>
 
 <!-- SSS Bölümü -->
-<section class="py-5 bg-light">
+<section class="py-5">
     <div class="container">
         <div class="text-center mb-5">
             <h2 class="fw-bold">Sık Sorulan Sorular</h2>
-            <p class="lead text-muted">Merak ettiğiniz soruların cevapları</p>
+            <p class="lead text-muted">Merak ettiğin soruların cevapları</p>
         </div>
         
         <div class="row justify-content-center">
             <div class="col-lg-10">
                 <div class="accordion" id="faqAccordion">
                     <div class="accordion-item border mb-3">
-                        <h2 class="accordion-header">
+                        <h3 class="accordion-header">
                             <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
                                 <strong>Platform tamamen ücretsiz mi?</strong>
                             </button>
-                        </h2>
+                        </h3>
                         <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
                             <div class="accordion-body">
-                                Evet, platformumuz tamamen ücretsizdir. Tüm içeriklere, testlere ve eğitim videolarına herhangi bir ödeme yapmadan erişebilirsiniz.
+                                Evet, platformumuz tamamen ücretsizdir. Tüm konu anlatımlarına, PDF ders notlarına, testlere ve YouTube ders videolarına hiçbir ödeme yapmadan erişebilirsin.
                             </div>
                         </div>
                     </div>
                     
                     <div class="accordion-item border mb-3">
-                        <h2 class="accordion-header">
+                        <h3 class="accordion-header">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
                                 <strong>Hangi sınıf düzeylerini destekliyorsunuz?</strong>
                             </button>
-                        </h2>
+                        </h3>
                         <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                             <div class="accordion-body">
                                 Platformumuz 5, 6, 7, 8. sınıflar (ortaokul), 9, 10, 11, 12. sınıflar (lise) ve LGS, TYT, AYT sınavlarına hazırlık içerikleri sunmaktadır.
@@ -368,14 +463,14 @@
                     </div>
                     
                     <div class="accordion-item border mb-3">
-                        <h2 class="accordion-header">
+                        <h3 class="accordion-header">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
                                 <strong>İçerikler ne sıklıkla güncelleniyor?</strong>
                             </button>
-                        </h2>
+                        </h3>
                         <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                             <div class="accordion-body">
-                                İçeriklerimiz düzenli olarak güncellenmekte ve yeni sorular, videolar ve ders notları eklenmektedir. MEB müfredatındaki tüm değişiklikler anında sistemimize yansıtılmaktadır.
+                                İçeriklerimiz düzenli olarak güncellenir; yeni sorular, ders notları ve videolar eklenir. MEB müfredatındaki değişiklikler sistemimize yansıtılır.
                             </div>
                         </div>
                     </div>
@@ -390,11 +485,11 @@
     <div class="container h-100">
         <div class="row align-items-center h-100">
             <div class="col-lg-6 mb-4 mb-lg-0 order-lg-2 text-center d-flex justify-content-center">
-                <img src="{{ url_for('static', filename='img/mobile-devices.png') }}" class="img-fluid rounded shadow" alt="Mobil Erişim" style="max-height: 45vh; object-fit: contain;" loading="lazy" decoding="async">
+                <img src="{{ url_for('static', filename='img/mobile-devices.webp') }}" width="1000" height="1000" class="img-fluid rounded shadow" alt="Mobil Erişim" style="max-height: 45vh; width: auto; object-fit: contain;" loading="lazy" decoding="async">
             </div>
             <div class="col-lg-6">
-                <h2 class="fw-bold mb-3">Her Yerde Öğrenmeye Devam Edin</h2>
-                <p class="lead mb-3">Platformumuz tüm cihazlarda mükemmel çalışır. İster telefonunuzdan, ister tabletinizden veya bilgisayarınızdan - dilediğiniz yerden öğrenmeye devam edin.</p>
+                <h2 class="fw-bold mb-3">Her Yerde Öğrenmeye Devam Et</h2>
+                <p class="lead mb-3">Telefonundan, tabletinden veya bilgisayarından — dilediğin her cihazda kesintisiz çalışmaya devam edebilirsin.</p>
                 <ul class="list-unstyled mb-3">
                     <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Kesintisiz öğrenme deneyimi</li>
                     <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i> Tüm ekran boyutlarına uyumlu tasarım</li>
@@ -407,49 +502,9 @@
 <!-- CTA Section -->
 <section class="cta-section py-5 text-white text-center" style="background: #00457C;">
     <div class="container">
-        <h2 class="display-5 fw-bold mb-3">Başarı Yolculuğuna Hemen Başlayın</h2>
-        <p class="lead mb-4 mx-auto" style="max-width: 700px;">YouTube videoları, PDF ders notları, testler ve kapsamlı konu anlatımlarıyla akademik hedeflerinize daha hızlı ulaşın. Üstelik tamamen ücretsiz!</p>
+        <h2 class="display-5 fw-bold mb-3">Başarı Yolculuğuna Hemen Başla</h2>
+        <p class="lead mb-4 mx-auto" style="max-width: 700px;">Konu anlatımları, PDF ders notları, çözümlü testler ve konuya özel YouTube ders videolarıyla hedeflerine daha hızlı ulaş. Üstelik tamamen ücretsiz!</p>
         <a href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('register') }}" class="btn btn-light btn-lg px-5">Hemen Başla</a>
-    </div>
-</section>
-
-<!-- Tüm İçerikler Tek Bir Platformda -->
-<section class="py-5 bg-light">
-    <div class="container">
-        <div class="text-center mb-5">
-            <h2 class="fw-bold">Tüm İçerikler Tek Bir Platformda</h2>
-            <p class="lead text-muted">YouTube videoları, PDF'ler, testler ve konu anlatımlarıyla öğrenmeyi kolaylaştırın.</p>
-        </div>
-        <div class="row g-4 text-center">
-            <div class="col-md-6 col-lg-3">
-                <div class="p-3 border bg-white rounded-3 h-100 shadow-sm">
-                    <i class="bi bi-youtube text-danger fs-1 mb-3"></i>
-                    <h5 class="fw-bold">YouTube Videoları</h5>
-                    <p class="small mb-0">En iyi öğretmenlerden ders anlatımları.</p>
-                </div>
-            </div>
-            <div class="col-md-6 col-lg-3">
-                <div class="p-3 border bg-white rounded-3 h-100 shadow-sm">
-                    <i class="bi bi-file-earmark-text text-warning fs-1 mb-3"></i>
-                    <h5 class="fw-bold">PDF Ders Notları</h5>
-                    <p class="small mb-0">Her konu için indirilebilir ders notları.</p>
-                </div>
-            </div>
-            <div class="col-md-6 col-lg-3">
-                <div class="p-3 border bg-white rounded-3 h-100 shadow-sm">
-                    <i class="bi bi-book text-success fs-1 mb-3"></i>
-                    <h5 class="fw-bold">Konu Anlatımları</h5>
-                    <p class="small mb-0">Kapsamlı ve anlaşılır konu anlatımları.</p>
-                </div>
-            </div>
-            <div class="col-md-6 col-lg-3">
-                <div class="p-3 border bg-white rounded-3 h-100 shadow-sm">
-                    <i class="bi bi-clipboard-check text-primary fs-1 mb-3"></i>
-                    <h5 class="fw-bold">Test Soruları</h5>
-                    <p class="small mb-0">Her konuya özel testlerle bilginizi pekiştirin.</p>
-                </div>
-            </div>
-        </div>
     </div>
 </section>
 {% endblock %}

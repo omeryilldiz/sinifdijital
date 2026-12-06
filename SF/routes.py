@@ -1050,7 +1050,10 @@ def about():
     return render_template('about.html')
 
 
-@app.route('/contact', methods=['GET', 'POST'])
+@app.route('/contact')
+def contact_redirect():
+    return redirect('/iletisim', code=301)
+
 @app.route('/iletisim', methods=['GET', 'POST'])
 def contact():
     form = ContactForm()
@@ -1082,6 +1085,9 @@ Mesaj:
 
 
 @app.route('/how-it-works')
+def how_it_works_redirect():
+    return redirect('/nasil-calisir', code=301)
+
 @app.route('/nasil-calisir')
 def how_it_works():
     return render_template('how_it_works.html')

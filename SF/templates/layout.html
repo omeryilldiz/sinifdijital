@@ -1,4 +1,3 @@
-{% from 'includes/ads_macros.html' import render_ad %}
 <!doctype html>
 <html lang="tr">
 
@@ -37,7 +36,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     
     <!-- SEO Meta Tags -->
-    <meta name="description" content="{% block meta_description %}İlkokul, ortaokul, lise, LGS ve YKS (TYT-AYT) öğrencileri için ücretsiz konu anlatımları, ders notları, çözümlü test soruları ve video çözümleri Sınıf Dijital'de.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}Ortaokul, lise, LGS ve YKS (TYT-AYT) öğrencileri için ücretsiz konu anlatımları, PDF ders notları, çözümlü test soruları ve YouTube ders videoları Sınıf Dijital'de.{% endblock %}">
     <meta name="author" content="Sınıf Dijital">
     <meta name="robots" content="{% block robots_meta %}index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1{% endblock %}">
     {% if config.GOOGLE_SITE_VERIFICATION %}
@@ -1203,12 +1202,12 @@
             consent.timestamp = new Date().toISOString();
             consent.version = '1.0';
             localStorage.setItem('cookieConsent', JSON.stringify(consent));
-            console.log('[Cookie] Tercihler kaydedildi:', consent);
         }
 
         // Google Ads Yükle
         function loadGoogleAds(personalized) {
             if (document.getElementById('adsense-script')) return;
+            if (!document.querySelector('.adsbygoogle')) return;
 
             window.adsbygoogle = window.adsbygoogle || [];
             if (!personalized) {
@@ -1221,7 +1220,6 @@
             script.crossOrigin = "anonymous";
             script.id = 'adsense-script';
             script.onload = function() {
-                console.log('[Ads] AdSense yüklendi, personalized:', personalized);
                 initializeAllAds();
             };
             document.head.appendChild(script);
@@ -1237,9 +1235,7 @@
                     if (!ad.getAttribute('data-adsbygoogle-status')) {
                         try {
                             (window.adsbygoogle = window.adsbygoogle || []).push({});
-                        } catch (e) {
-                            console.log('[Ads] Push error:', e);
-                        }
+                        } catch (e) {}
                     }
                 });
             }, 100);
@@ -1247,8 +1243,6 @@
 
         // Tercihlere göre servisleri yükle
         function applyConsent(consent) {
-            console.log('[Cookie] Tercihler uygulanıyor:', consent);
-
             // Google Consent Mode v2 güncelle
             gtag('consent', 'update', {
                 'ad_storage':             consent.advertising ? 'granted' : 'denied',
@@ -1258,13 +1252,11 @@
                 'ad_user_data':           consent.advertising ? 'granted' : 'denied',
                 'ad_personalization':     consent.advertising ? 'granted' : 'denied'
             });
-            console.log('[Cookie] Google Consent Mode v2 güncellendi');
 
             // AdSense'e kişiselsiz reklam modunu bildir
             if (!consent.advertising) {
                 window.adsbygoogle = window.adsbygoogle || [];
                 window.adsbygoogle.requestNonPersonalizedAds = 1;
-                console.log('[Ads] Non-personalized mode aktif');
             }
 
             if (consent.advertising) {

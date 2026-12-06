@@ -2,384 +2,234 @@
 
 {% block styles %}
 {{ super() }}
-<style>
-.welcome-section {
-    background: #00457C;
-    color: white;
-    border-radius: 12px;
-    padding: 30px;
-    margin-bottom: 30px;
-    text-align: center;
-}
-
-.feature-card {
-    background: #FFFFFF;
-    border: 1px solid #00457C;
-    border-radius: 8px;
-    padding: 20px;
-    margin-bottom: 20px;
-    transition: transform 0.2s;
-}
-
-.feature-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 69, 124, 0.2);
-}
-
-.competition-info {
-    background: #00A5AD;
-    color: white;
-    border-radius: 10px;
-    padding: 20px;
-    margin-bottom: 25px;
-}
-
-.register-form {
-    background: white;
-    border-radius: 12px;
-    padding: 30px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-}
-
-.form-group {
-    margin-bottom: 20px;
-}
-
-.btn-register {
-    background: #00457C;
-    border: none;
-    padding: 12px 30px;
-    border-radius: 8px;
-    font-weight: 600;
-    transition: all 0.3s ease;
-    color: #FFFFFF;
-}
-
-.btn-register:hover {
-    background: #00A5AD;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 15px rgba(0, 69, 124, 0.4);
-}
-
-/* ✅ YENİ: Yasal Onaylar Stili */
-.legal-consents {
-    background: #f8f9fa;
-    border-radius: 8px;
-    padding: 20px;
-    border: 1px solid #e9ecef;
-}
-
-.legal-consents .form-check {
-    padding-left: 1.75rem;
-}
-
-.legal-consents .form-check-input {
-    margin-top: 0.2rem;
-}
-
-.legal-consents .form-check-label {
-    line-height: 1.5;
-    color: #495057;
-}
-
-.legal-consents a {
-    color: #00457C;
-}
-
-.legal-consents a:hover {
-    color: #00A5AD;
-    text-decoration: underline !important;
-}
-</style>
+{% include 'partials/auth_styles.html' %}
 {% endblock %}
 
 {% block content %}
-<div class="container py-5">
-
-    <div class="row">
-        <!-- Sol Taraf - Bilgilendirme -->
-        <div class="col-lg-6">
-            <!-- Hoş Geldin Bölümü -->
-            <div class="welcome-section">
-                <h2 class="mb-3">
-                    <i class="bi bi-rocket-takeoff me-2"></i>
-                    Öğrenme Yolculuğuna Başla!
-                </h2>
-                <p class="mb-0 fs-5">
-                    Binlerce öğrenciyle yarış, hedeflerine ulaş ve başarı hikayeni yaz!
+<div class="auth-page">
+    <div class="auth-card">
+        <!-- Sol Editoryal Marka Paneli -->
+        <aside class="auth-brand-panel" aria-label="Sınıf Dijital hakkında">
+            <div class="auth-brand-top">
+                <div class="auth-brand-wordmark">
+                    <span class="auth-brand-sinif">Sınıf</span>
+                    <span class="auth-brand-dijital">Dijital</span>
+                </div>
+                <div class="auth-accent-bar"></div>
+                <h1 class="auth-brand-title">Öğrenme yolculuğuna başla.</h1>
+                <p class="auth-brand-subtitle">
+                    Ücretsiz hesabını oluştur; konu anlatımları, testler ve kişisel çalışma patikanla hemen başla.
                 </p>
             </div>
 
-            <!-- Yarışma Sistemi -->
-            <div class="competition-info">
-                <h5 class="mb-3">
-                    <i class="bi bi-trophy me-2"></i>
-                    Akıllı Yarışma Sistemi
-                </h5>
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <div class="d-flex align-items-center">
-                            <div class="bg-white bg-opacity-20 rounded-circle p-2 me-3">
-                                <i class="bi bi-people fs-5"></i>
-                            </div>
-                            <div>
-                                <strong>Sınıf Bazlı Gruplar</strong>
-                                <br><small>Kendi seviyendeki arkadaşlarınla yarış</small>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <div class="d-flex align-items-center">
-                            <div class="bg-white bg-opacity-20 rounded-circle p-2 me-3">
-                                <i class="bi bi-award fs-5"></i>
-                            </div>
-                            <div>
-                                <strong>Adil Rekabet</strong>
-                                <br><small>LGS, TYT, AYT hazırlık grupları</small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <ul class="auth-brand-list">
+                <li>
+                    <span class="auth-brand-bullet" aria-hidden="true"></span>
+                    <span>Günlük, haftalık ve aylık ilerleme takibi</span>
+                </li>
+                <li>
+                    <span class="auth-brand-bullet" aria-hidden="true"></span>
+                    <span>Sınıf bazlı yarışma grupları ve anlık sıralama</span>
+                </li>
+                <li>
+                    <span class="auth-brand-bullet" aria-hidden="true"></span>
+                    <span>Kayıt sonrası sınıf seçimiyle sana özel müfredat</span>
+                </li>
+            </ul>
+
+            <!-- Minimalist İnce Çizgi Akademik Motif -->
+            <svg class="auth-brand-motif" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M24 176H196" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M44 196V24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M58 156C82 152 104 92 128 92C150 92 162 52 188 42" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="128" cy="92" r="5" stroke="currentColor" stroke-width="2"/>
+                <circle cx="188" cy="42" r="5" stroke="currentColor" stroke-width="2"/>
+                <rect x="64" y="42" width="44" height="32" rx="4" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M74 54H98M74 62H90" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </aside>
+
+        <!-- Sağ Kayıt Formu -->
+        <section class="auth-form-panel" aria-labelledby="registerHeading">
+            <div class="auth-form-header">
+                <h2 id="registerHeading" class="auth-form-title">Hesap Oluştur</h2>
+                <p class="auth-form-subtitle">Bilgilerini gir, birkaç adımda başla.</p>
             </div>
 
-            <!-- Özellikler -->
-            <div class="feature-card">
-                <div class="d-flex align-items-start">
-                    <div class="bg-primary bg-opacity-10 rounded-circle p-3 me-3">
-                        <i class="bi bi-graph-up text-primary fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-2">İlerlemeni Takip Et</h6>
-                        <p class="mb-0 text-muted">
-                            Günlük, haftalık ve aylık istatistiklerle gelişimini gör
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <form method="POST" id="registerForm" novalidate>
+                {{ form.hidden_tag() }}
 
-            <div class="feature-card">
-                <div class="d-flex align-items-start">
-                    <div class="bg-success bg-opacity-10 rounded-circle p-3 me-3">
-                        <i class="bi bi-book text-success fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-2">Zengin İçerik</h6>
-                        <p class="mb-0 text-muted">
-                            Video dersler, ders notları ve binlerce soru
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="feature-card">
-                <div class="d-flex align-items-start">
-                    <div class="bg-warning bg-opacity-10 rounded-circle p-3 me-3">
-                        <i class="bi bi-lightning text-warning fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-2">Anlık Sıralama</h6>
-                        <p class="mb-0 text-muted">
-                            Okul, ilçe, il ve genel sıralamanda yerini gör
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Sağ Taraf - Kayıt Formu -->
-        <div class="col-lg-6">
-            <div class="register-form">
-                <div class="text-center mb-4">
-                    <h3 class="mb-2">
-                        <i class="bi bi-person-plus me-2"></i>
-                        Hesap Oluştur
-                    </h3>
-                    <p class="text-muted">Birkaç dakikada kayıt ol, hemen başla!</p>
-                </div>
-
-                <form method="POST" novalidate>
-                    {{ form.hidden_tag() }}
-
-                    <!-- Kullanıcı Adı -->
-                    <div class="form-group">
-                        {{ form.username.label(class="form-label fw-semibold") }}
-                        <div class="input-group">
-                            <span class="input-group-text">
-                                <i class="bi bi-person"></i>
-                            </span>
-                            {% if form.username.errors %}
-                                {{ form.username(class="form-control is-invalid", autocomplete="username") }}
-                                <div class="invalid-feedback">
-                                    {% for error in form.username.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                {{ form.username(class="form-control", autocomplete="username") }}
-                            {% endif %}
+                <!-- Kullanıcı Adı -->
+                <div class="mb-3">
+                    <label for="{{ form.username.id }}" class="form-label auth-label">Kullanıcı Adı</label>
+                    {% if form.username.errors %}
+                        {{ form.username(class="form-control auth-input is-invalid", autocomplete="username", placeholder="kullanici_adin") }}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.username.errors %}
+                                {{ error }}
+                            {% endfor %}
                         </div>
-                    </div>
+                    {% else %}
+                        {{ form.username(class="form-control auth-input", autocomplete="username", placeholder="kullanici_adin") }}
+                    {% endif %}
+                </div>
 
-                    <!-- E-posta -->
-                    <div class="form-group">
-                        {{ form.email.label(class="form-label fw-semibold") }}
-                        <div class="input-group">
-                            <span class="input-group-text">
-                                <i class="bi bi-envelope"></i>
-                            </span>
-                            {% if form.email.errors %}
-                                {{ form.email(class="form-control is-invalid", autocomplete="email") }}
-                                <div class="invalid-feedback">
-                                    {% for error in form.email.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                {{ form.email(class="form-control", autocomplete="email") }}
-                            {% endif %}
+                <!-- E-posta -->
+                <div class="mb-3">
+                    <label for="{{ form.email.id }}" class="form-label auth-label">E-posta</label>
+                    {% if form.email.errors %}
+                        {{ form.email(class="form-control auth-input is-invalid", type="email", autocomplete="email", placeholder="ornek@eposta.com") }}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.email.errors %}
+                                {{ error }}
+                            {% endfor %}
                         </div>
-                    </div>
+                    {% else %}
+                        {{ form.email(class="form-control auth-input", type="email", autocomplete="email", placeholder="ornek@eposta.com") }}
+                    {% endif %}
+                </div>
 
-                    <!-- Şifre -->
-                    <div class="form-group">
-                        {{ form.password.label(class="form-label fw-semibold") }}
-                        <div class="input-group">
-                            <span class="input-group-text">
-                                <i class="bi bi-lock"></i>
-                            </span>
+                <!-- Şifre ve Şifre Tekrar -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="{{ form.password.id }}" class="form-label auth-label">Şifre</label>
+                        <div class="auth-password-wrap">
                             {% if form.password.errors %}
-                                {{ form.password(class="form-control is-invalid", autocomplete="new-password") }}
-                                <div class="invalid-feedback">
-                                    {% for error in form.password.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
+                                {{ form.password(class="form-control auth-input auth-password-input is-invalid", autocomplete="new-password", placeholder="En az 8 karakter") }}
                             {% else %}
-                                {{ form.password(class="form-control", autocomplete="new-password") }}
+                                {{ form.password(class="form-control auth-input auth-password-input", autocomplete="new-password", placeholder="En az 8 karakter") }}
                             {% endif %}
+                            <button type="button"
+                                    class="auth-pw-toggle"
+                                    data-pw-target="{{ form.password.id }}"
+                                    aria-label="Şifreyi göster"
+                                    aria-pressed="false">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
                         </div>
-                    </div>
-
-                    <!-- Şifre Tekrar -->
-                    <div class="form-group">
-                        {{ form.confirm_password.label(class="form-label fw-semibold") }}
-                        <div class="input-group">
-                            <span class="input-group-text">
-                                <i class="bi bi-lock-fill"></i>
-                            </span>
-                            {% if form.confirm_password.errors %}
-                                {{ form.confirm_password(class="form-control is-invalid", autocomplete="new-password") }}
-                                <div class="invalid-feedback">
-                                    {% for error in form.confirm_password.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                {{ form.confirm_password(class="form-control", autocomplete="new-password") }}
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- ✅ YENİ: Yasal Onaylar Bölümü -->
-                    <div class="legal-consents mt-4 mb-4">
-                        <h6 class="text-muted mb-3">
-                            <i class="bi bi-shield-check me-2"></i>Yasal Onaylar
-                        </h6>
-
-                        <!-- Kullanım Koşulları - ZORUNLU -->
-                        <div class="form-check mb-3">
-                            {% if form.terms_accepted.errors %}
-                                <input type="checkbox" class="form-check-input is-invalid" id="terms_accepted" name="terms_accepted" required>
-                                <div class="invalid-feedback d-block small">
-                                    {% for error in form.terms_accepted.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <input type="checkbox" class="form-check-input" id="terms_accepted" name="terms_accepted" required>
-                            {% endif %}
-                            <label class="form-check-label small" for="terms_accepted">
-                                <a href="{{ url_for('kullanim') }}" target="_blank" class="text-decoration-none fw-bold">Kullanım Koşulları</a>'nı 
-                                okudum ve kabul ediyorum. <span class="text-danger">*</span>
-                            </label>
-                        </div>
-
-                        <!-- Gizlilik Politikası - ZORUNLU -->
-                        <div class="form-check mb-3">
-                            {% if form.privacy_accepted.errors %}
-                                <input type="checkbox" class="form-check-input is-invalid" id="privacy_accepted" name="privacy_accepted" required>
-                                <div class="invalid-feedback d-block small">
-                                    {% for error in form.privacy_accepted.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <input type="checkbox" class="form-check-input" id="privacy_accepted" name="privacy_accepted" required>
-                            {% endif %}
-                            <label class="form-check-label small" for="privacy_accepted">
-                                <a href="{{ url_for('gizlilik') }}" target="_blank" class="text-decoration-none fw-bold">Gizlilik Politikası</a>'nı ve 
-                                <a href="{{ url_for('kvkk') }}" target="_blank" class="text-decoration-none">KVKK Aydınlatma Metni</a>'ni 
-                                okudum ve kişisel verilerimin işlenmesini kabul ediyorum. <span class="text-danger">*</span>
-                            </label>
-                        </div>
-
-                        <!-- Yaş/Veli Onayı - ZORUNLU -->
-                        <div class="form-check mb-3">
-                            {% if form.parental_consent.errors %}
-                                <input type="checkbox" class="form-check-input is-invalid" id="parental_consent" name="parental_consent" required>
-                                <div class="invalid-feedback d-block small">
-                                    {% for error in form.parental_consent.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% else %}
-                                <input type="checkbox" class="form-check-input" id="parental_consent" name="parental_consent" required>
-                            {% endif %}
-                            <label class="form-check-label small" for="parental_consent">
-                                <strong>18 yaşından büyük olduğumu</strong> veya <strong>velimin/vasimin bilgisi ve izni dahilinde</strong> üye olduğumu beyan ederim. <span class="text-danger">*</span>
-                            </label>
-                        </div>
-
-                        <small class="text-muted d-block mt-2">
-                            <i class="bi bi-info-circle me-1"></i>
-                            <span class="text-danger">*</span> işaretli alanlar zorunludur.
-                        </small>
-                    </div>
-
-                    <!-- Bilgilendirme -->
-                    <div class="alert alert-info">
-                        <div class="d-flex align-items-start">
-                            <i class="bi bi-info-circle me-2 mt-1"></i>
-                            <div>
-                                <strong>Sonraki Adım:</strong> Kayıt olduktan sonra sınıf bilgilerini tamamlayarak hangi grupta yarışacağını belirleyeceğiz.
+                        {% if form.password.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.password.errors %}
+                                    {{ error }}
+                                {% endfor %}
                             </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.confirm_password.id }}" class="form-label auth-label">Şifre Tekrar</label>
+                        <div class="auth-password-wrap">
+                            {% if form.confirm_password.errors %}
+                                {{ form.confirm_password(class="form-control auth-input auth-password-input is-invalid", autocomplete="new-password", placeholder="Şifreni tekrar gir") }}
+                            {% else %}
+                                {{ form.confirm_password(class="form-control auth-input auth-password-input", autocomplete="new-password", placeholder="Şifreni tekrar gir") }}
+                            {% endif %}
+                            <button type="button"
+                                    class="auth-pw-toggle"
+                                    data-pw-target="{{ form.confirm_password.id }}"
+                                    aria-label="Şifreyi göster"
+                                    aria-pressed="false">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
                         </div>
+                        {% if form.confirm_password.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.confirm_password.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
                     </div>
-
-                    <!-- Kayıt Butonu -->
-                    <div class="d-grid">
-                        {{ form.submit(class="btn btn-register text-white btn-lg") }}
-                    </div>
-                </form>
-
-                <!-- Google ile Kayıt Butonu -->
-                <div class="mt-4 text-center">
-                    <button type="button" id="googleLoginBtn" class="btn btn-outline-danger w-100">
-                        <i class="bi bi-google"></i> Google ile Kayıt Ol
-                    </button>
                 </div>
 
-                <!-- Giriş Linki -->
-                <div class="text-center mt-4">
-                    <p class="mb-0">
-                        Zaten bir hesabın var mı? 
-                        <a href="{{ url_for('login') }}" class="text-decoration-none fw-semibold">
-                            Giriş Yap
-                        </a>
-                    </p>
+                <!-- Yasal Onaylar -->
+                <div class="auth-legal-box mb-3">
+                    <div class="form-check mb-2">
+                        <input type="checkbox"
+                               class="form-check-input{% if form.terms_accepted.errors %} is-invalid{% endif %}"
+                               id="terms_accepted"
+                               name="terms_accepted"
+                               required>
+                        <label class="form-check-label" for="terms_accepted">
+                            <a href="{{ url_for('kullanim') }}" target="_blank">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum. <span class="text-danger">*</span>
+                        </label>
+                        {% if form.terms_accepted.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.terms_accepted.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-check mb-2">
+                        <input type="checkbox"
+                               class="form-check-input{% if form.privacy_accepted.errors %} is-invalid{% endif %}"
+                               id="privacy_accepted"
+                               name="privacy_accepted"
+                               required>
+                        <label class="form-check-label" for="privacy_accepted">
+                            <a href="{{ url_for('gizlilik') }}" target="_blank">Gizlilik Politikası</a> ve
+                            <a href="{{ url_for('kvkk') }}" target="_blank">KVKK Aydınlatma Metni</a>'ni okudum, kabul ediyorum. <span class="text-danger">*</span>
+                        </label>
+                        {% if form.privacy_accepted.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.privacy_accepted.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-check mb-0">
+                        <input type="checkbox"
+                               class="form-check-input{% if form.parental_consent.errors %} is-invalid{% endif %}"
+                               id="parental_consent"
+                               name="parental_consent"
+                               required>
+                        <label class="form-check-label" for="parental_consent">
+                            <strong>18 yaşından büyük olduğumu</strong> veya <strong>velimin/vasimin izni dahilinde</strong> üye olduğumu beyan ederim. <span class="text-danger">*</span>
+                        </label>
+                        {% if form.parental_consent.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.parental_consent.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
                 </div>
-            </div>
-        </div>
+
+                <!-- Google Kayıt Onay Hatası (inline) -->
+                <div id="googleConsentError" class="alert alert-danger py-2 px-3 small d-none mb-3" role="alert"></div>
+
+                <!-- Kayıt Butonu -->
+                <button type="submit" id="registerSubmitBtn" class="btn-auth-primary w-100">
+                    Hesap Oluştur
+                </button>
+
+                <!-- Ayırıcı -->
+                <div class="auth-divider">
+                    <span>veya</span>
+                </div>
+
+                <!-- Resmi Stilde Google ile Kayıt -->
+                <button type="button" id="googleLoginBtn" class="btn-google w-100">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.15H1.01v3.14C3.05 21.2 7.24 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.02 14.02c-.25-.74-.39-1.53-.39-2.35s.14-1.61.39-2.35V6.18H1.01C.37 7.46 0 8.9 0 10.42v3.16c0 1.52.37 2.96 1.01 4.24l4.01-3.8z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.86l4.01 3.14C6 6.94 8.75 4.75 12 4.75z"/>
+                    </svg>
+                    <span>Google ile Kayıt Ol</span>
+                </button>
+
+                <p class="auth-footer-note mb-0">
+                    Zaten hesabın var mı?
+                    <a href="{{ url_for('login') }}">Giriş yap</a>
+                </p>
+            </form>
+        </section>
     </div>
 </div>
 {% endblock %}
@@ -388,125 +238,75 @@
 {{ super() }}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🔍 Register page JavaScript yüklendi');
-    
-    // Extension hatalarını yakala ve engelle
-    window.addEventListener('error', function(e) {
-        if (e.message && e.message.includes('message channel closed')) {
-            console.log('🔍 Extension hatası yakalandı, görmezden geliniyor');
-            e.preventDefault();
-            e.stopPropagation();
-            return false;
-        }
-    }, true);
-    
-    // Promise rejection hatalarını yakala
-    window.addEventListener('unhandledrejection', function(e) {
-        if (e.reason && e.reason.message && e.reason.message.includes('message channel closed')) {
-            console.log('🔍 Promise rejection hatası yakalandı, görmezden geliniyor');
-            e.preventDefault();
-            return false;
-        }
-    });
-    
-    const form = document.querySelector('form');
-    const submitBtn = document.querySelector('.btn-register');
-    
-    if (form) {
-        console.log('✅ Form bulundu');
-        
-        // Form submit event'i
-        form.addEventListener('submit', function(e) {
-            console.log('🔍 Form submit edildi');
-            
-            // Buton durumunu değiştir
-            if (submitBtn) {
-                submitBtn.innerHTML = '<i class="bi bi-arrow-repeat me-2"></i>Kayıt Oluşturuluyor...';
-                submitBtn.disabled = true;
-                
-                // 10 saniye sonra butonu eski haline getir (hata durumunda)
-                setTimeout(function() {
-                    if (submitBtn.disabled) {
-                        submitBtn.innerHTML = 'Kayıt Ol';
-                        submitBtn.disabled = false;
-                    }
-                }, 10000);
+    document.querySelectorAll('.auth-pw-toggle[data-pw-target]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var input = document.getElementById(btn.getAttribute('data-pw-target'));
+            if (!input) return;
+            var isHidden = input.getAttribute('type') === 'password';
+            input.setAttribute('type', isHidden ? 'text' : 'password');
+            btn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+            btn.setAttribute('aria-label', isHidden ? 'Şifreyi gizle' : 'Şifreyi göster');
+            var icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
             }
-            
-            // Form'un normal şekilde submit olmasına izin ver
-            return true;
         });
-    } else {
-        console.log('❌ Form bulunamadı');
+    });
+
+    var registerForm = document.getElementById('registerForm');
+    var submitBtn = document.getElementById('registerSubmitBtn');
+    if (registerForm && submitBtn) {
+        registerForm.addEventListener('submit', function() {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Hesap oluşturuluyor...';
+            setTimeout(function() {
+                if (submitBtn.disabled) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Hesap Oluştur';
+                }
+            }, 10000);
+        });
     }
-    
-    // Input focus efektleri
-    const inputs = document.querySelectorAll('.form-control');
-    inputs.forEach(input => {
-        input.addEventListener('focus', function() {
-            this.parentElement.classList.add('shadow-sm');
-        });
-        
-        input.addEventListener('blur', function() {
-            this.parentElement.classList.remove('shadow-sm');
-        });
+
+    var googleBtn = document.getElementById('googleLoginBtn');
+    var consentError = document.getElementById('googleConsentError');
+    var consentChecks = [
+        { id: 'terms_accepted', msg: 'Google ile kayıt olmak için Kullanım Koşulları\'nı kabul etmelisiniz.' },
+        { id: 'privacy_accepted', msg: 'Google ile kayıt olmak için Gizlilik Politikası ve KVKK Aydınlatma Metni\'ni kabul etmelisiniz.' },
+        { id: 'parental_consent', msg: 'Google ile kayıt olmak için yaş/veli onayını işaretlemelisiniz.' }
+    ];
+
+    consentChecks.forEach(function(item) {
+        var el = document.getElementById(item.id);
+        if (el) {
+            el.addEventListener('change', function() {
+                el.classList.remove('is-invalid');
+                if (consentError) consentError.classList.add('d-none');
+            });
+        }
     });
-    
-    // ✅ Google ile Kayıt Ol - Checkbox Kontrolü
-    const googleLoginBtn = document.getElementById('googleLoginBtn');
-    if (googleLoginBtn) {
-        googleLoginBtn.addEventListener('click', function(e) {
+
+    if (googleBtn) {
+        googleBtn.addEventListener('click', function(e) {
             e.preventDefault();
-            
-            // Checkbox'ları kontrol et
-            const termsAccepted = document.getElementById('terms_accepted');
-            const privacyAccepted = document.getElementById('privacy_accepted');
-            const parentalConsent = document.getElementById('parental_consent');
-            
-            // Tüm checkbox'ların işaretli olup olmadığını kontrol et
-            if (!termsAccepted.checked) {
-                alert('❌ Lütfen Kullanım Koşulları\'nı kabul ediniz.');
-                termsAccepted.focus();
-                termsAccepted.parentElement.classList.add('border', 'border-danger', 'rounded', 'p-2');
-                setTimeout(() => {
-                    termsAccepted.parentElement.classList.remove('border', 'border-danger', 'rounded', 'p-2');
-                }, 3000);
-                return false;
+            for (var i = 0; i < consentChecks.length; i++) {
+                var el = document.getElementById(consentChecks[i].id);
+                if (el && !el.checked) {
+                    el.classList.add('is-invalid');
+                    el.focus();
+                    if (consentError) {
+                        consentError.textContent = consentChecks[i].msg;
+                        consentError.classList.remove('d-none');
+                    }
+                    return;
+                }
             }
-            
-            if (!privacyAccepted.checked) {
-                alert('❌ Lütfen Gizlilik Politikası ve KVKK Aydınlatma Metni\'ni kabul ediniz.');
-                privacyAccepted.focus();
-                privacyAccepted.parentElement.classList.add('border', 'border-danger', 'rounded', 'p-2');
-                setTimeout(() => {
-                    privacyAccepted.parentElement.classList.remove('border', 'border-danger', 'rounded', 'p-2');
-                }, 3000);
-                return false;
-            }
-            
-            if (!parentalConsent.checked) {
-                alert('❌ Lütfen yaş/veli onayını kabul ediniz.');
-                parentalConsent.focus();
-                parentalConsent.parentElement.classList.add('border', 'border-danger', 'rounded', 'p-2');
-                setTimeout(() => {
-                    parentalConsent.parentElement.classList.remove('border', 'border-danger', 'rounded', 'p-2');
-                }, 3000);
-                return false;
-            }
-            
-            // Tüm onaylar verilmişse Google OAuth'a yönlendir
-            console.log('✅ Tüm onaylar verildi, Google\'a yönlendiriliyor...');
-            
-            // Session/Cookie'ye onayları kaydet (backend'de kontrol için)
+            if (consentError) consentError.classList.add('d-none');
             sessionStorage.setItem('legal_consents_accepted', 'true');
             sessionStorage.setItem('consent_timestamp', new Date().toISOString());
-            
-            // Google OAuth'a yönlendir
             window.location.href = "{{ url_for('google.login') }}";
         });
     }
-    
-    console.log('✅ Register JavaScript hazır');
 });
 </script>
 {% endblock %}

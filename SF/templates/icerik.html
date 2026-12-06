@@ -1,5 +1,4 @@
 {% extends "layout.html" %}
-{% from 'includes/ads_macros.html' import render_ad %}
 
 {% block title %}{{ seo_meta.title if seo_meta else (title ~ ' | Sınıf Dijital') }}{% endblock %}
 {% block meta_description %}{{ (seo_meta.description if seo_meta else description_snippet) or (icerik.baslik ~ ' — ' ~ ders.ders_adi ~ ' konu anlatımı.') }}{% endblock %}
@@ -399,9 +398,6 @@
            data-ad-slot="4030416361"
            data-ad-format="vertical"
            data-full-width-responsive="false"></ins>
-      <script>
-           (adsbygoogle = window.adsbygoogle || []).push({});
-      </script>
     </div>
 
     <!-- 2. Reklam: Sticky (Yapışkan) - Sidebar Alt -->
@@ -412,9 +408,6 @@
            data-ad-slot="7730930173"
            data-ad-format="vertical"
            data-full-width-responsive="false"></ins>
-      <script>
-           (adsbygoogle = window.adsbygoogle || []).push({});
-      </script>
     </div>
   </div>
 </div>
@@ -552,7 +545,6 @@
         }
         
         insertedPositions.push(targetIndex);
-        console.log(`[Ad System] Reklam ${index + 1} eklendi: pozisyon ${targetIndex} (${element.tagName})`);
       }
     });
 
@@ -568,9 +560,7 @@
             (adsbygoogle = window.adsbygoogle || []).push({});
           }
         });
-      } catch (e) {
-        console.log('AdSense refresh error:', e);
-      }
+      } catch (e) {}
     }
   }
 
