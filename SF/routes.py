@@ -724,9 +724,64 @@ def admin_query_performance():
         app.logger.error(f"Admin query performance error: {str(e)}")
         return jsonify({'error': 'Internal error'}), 500
 
+_TR_ALPHABET = "0123456789abcçdefgğhıijklmnoöprsştuüvyz"
+_TR_ORDER = {ch: idx for idx, ch in enumerate(_TR_ALPHABET)}
+
+
+def _tr_lower(text):
+    if not text:
+        return ''
+    return str(text).replace('İ', 'i').replace('I', 'ı').lower()
+
+
+def _tr_title(text):
+    if not text:
+        return ''
+    words = []
+    for word in str(text).strip().split():
+        first = word[0]
+        if first == 'i':
+            up = 'İ'
+        elif first == 'ı':
+            up = 'I'
+        else:
+            up = first.upper()
+        words.append(up + _tr_lower(word[1:]))
+    return ' '.join(words)
+
+
+def _turkish_sort_key(text):
+    normalized = _tr_lower(text).strip()
+    return tuple(_TR_ORDER.get(ch, 1000 + ord(ch)) for ch in normalized)
+
+
+def _get_sorted_provinces():
+    provinces = Province.query.all()
+    regular = []
+    special = []
+    for p in provinces:
+        if p.code in (82, 83) or (p.name or '').strip() in ('Açıköğretim', 'Yurtdışı'):
+            special.append(p)
+        else:
+            regular.append(p)
+    regular.sort(key=lambda p: _turkish_sort_key(p.name))
+    special.sort(key=lambda p: (p.code or 999, _turkish_sort_key(p.name)))
+    return regular + special
+
+
+def _resolve_school_type_for_class(class_no):
+    c = str(class_no or '').strip()
+    if c in ('5', '6', '7', '8'):
+        return SchoolType.query.filter_by(name='Ortaokul').first()
+    if c in ('9', '10', '11', '12'):
+        return SchoolType.query.filter_by(name='Lise').first()
+    return None
+
+
 @app.route('/get_districts/<int:province_id>')
 def get_districts(province_id):
     districts = District.query.filter_by(province_id=province_id).all()
+    districts.sort(key=lambda d: _turkish_sort_key(d.name))
     district_list = [{'id': d.id, 'name': d.name} for d in districts]
     return jsonify(district_list)
 
@@ -738,7 +793,8 @@ def get_schools_filtered(district_id, school_type_id):
         schools = School.query.filter_by(
             district_id=district_id,
             school_type_id=school_type_id
-        ).order_by(School.name).all()
+        ).all()
+        schools.sort(key=lambda s: _turkish_sort_key(s.name))
         
         return jsonify([{
             'id': school.id,
@@ -2654,7 +2710,7 @@ def login():
                         
                         app.logger.info(f"User login successful - ID: {user.id}, IP: {client_ip}")
                         
-                        if not user.first_name or not user.school_id:
+                        if not user.profile_completed:
                             flash('Profilinizi tamamlayarak sistemi kullanmaya başlayın!', 'info')
                             return redirect(url_for('complete_profile'))
                         
@@ -3082,18 +3138,32 @@ def complete_profile():
             return redirect(url_for('dashboard'))
         
         form = CompleteProfileForm()
+        special_provinces = {}
+        school_type_map = {}
 
-        # ✅ Form seçeneklerini güvenli şekilde yükle
+        # ✅ Form seçeneklerini Türkçe sıralı ve güvenli şekilde yükle
         try:
-            provinces = Province.query.order_by(Province.name).all()
+            provinces = _get_sorted_provinces()
             form.province.choices = [(0, 'İl Seçiniz')] + [(p.id, p.name) for p in provinces]
+            for p in provinces:
+                pname = (p.name or '').strip()
+                if p.code == 82 or pname == 'Açıköğretim':
+                    special_provinces['acikogretim'] = p.id
+                elif p.code == 83 or pname == 'Yurtdışı':
+                    special_provinces['yurtdisi'] = p.id
         except Exception as e:
             app.logger.error(f"Province options loading error: {str(e)}")
             form.province.choices = [(0, 'İl Seçiniz')]
         
         try:
-            school_types = SchoolType.query.order_by(SchoolType.name).all()
+            school_types = SchoolType.query.filter(SchoolType.name != 'İlkokul').order_by(SchoolType.name).all()
             form.school_type.choices = [(0, 'Okul Türü Seçiniz')] + [(s.id, s.name) for s in school_types]
+            for st in school_types:
+                st_lower = _tr_lower(st.name)
+                if st_lower == 'ortaokul':
+                    school_type_map['ortaokul'] = st.id
+                elif st_lower == 'lise':
+                    school_type_map['lise'] = st.id
         except Exception as e:
             app.logger.error(f"School type options loading error: {str(e)}")
             form.school_type.choices = [(0, 'Okul Türü Seçiniz')]
@@ -3101,36 +3171,47 @@ def complete_profile():
         form.district.choices = [(0, 'İlçe Seçiniz')]
         form.school.choices = [(0, 'Okul Seçiniz')]
 
+        no_school = request.form.get('no_school') == '1' if request.method == 'POST' else False
+        resolved_school_type = None
+
         if request.method == 'POST':
-            # ✅ POST isteğinde seçili değerlere göre choices'ları güvenli güncelle
+            # ✅ POST isteğinde seçili değerlere göre choices'ları Türkçe sıralı güncelle
             province_id = SecurityService.sanitize_input(str(form.province.data), 10) if form.province.data else None
             district_id = SecurityService.sanitize_input(str(form.district.data), 10) if form.district.data else None
             school_type_id = SecurityService.sanitize_input(str(form.school_type.data), 10) if form.school_type.data else None
-            
+            resolved_school_type = _resolve_school_type_for_class(form.class_no.data)
+
             # ✅ İl seçimi güvenli kontrolü
-            if province_id and province_id.isdigit():
+            if province_id and province_id.isdigit() and int(province_id) > 0:
                 try:
-                    districts = District.query.filter_by(province_id=int(province_id)).order_by(District.name).all()
+                    districts = District.query.filter_by(province_id=int(province_id)).all()
+                    districts.sort(key=lambda d: _turkish_sort_key(d.name))
                     form.district.choices = [(0, 'İlçe Seçiniz')] + [(d.id, d.name) for d in districts]
                 except Exception as e:
                     app.logger.error(f"District options loading error: {str(e)}")
                     form.district.choices = [(0, 'İlçe Seçiniz')]
 
+            target_school_type_id = (
+                resolved_school_type.id if resolved_school_type
+                else (int(school_type_id) if school_type_id and school_type_id.isdigit() and int(school_type_id) > 0 else None)
+            )
+
             # ✅ İlçe ve okul türü seçimi güvenli kontrolü
-            if district_id and district_id.isdigit() and school_type_id and school_type_id.isdigit():
+            if district_id and district_id.isdigit() and int(district_id) > 0 and target_school_type_id:
                 try:
                     schools = School.query.filter_by(
                         district_id=int(district_id),
-                        school_type_id=int(school_type_id)
-                    ).order_by(School.name).all()
+                        school_type_id=target_school_type_id
+                    ).all()
+                    schools.sort(key=lambda s: _turkish_sort_key(s.name))
                     form.school.choices = [(0, 'Okul Seçiniz')] + [(s.id, s.name) for s in schools]
                 except Exception as e:
                     app.logger.error(f"School options loading error: {str(e)}")
                     form.school.choices = [(0, 'Okul Seçiniz')]
-            elif district_id and district_id.isdigit():
-                # Sadece ilçe seçili - tüm okul türlerinden okullar
+            elif district_id and district_id.isdigit() and int(district_id) > 0:
                 try:
-                    schools = School.query.filter_by(district_id=int(district_id)).order_by(School.name).all()
+                    schools = School.query.filter_by(district_id=int(district_id)).all()
+                    schools.sort(key=lambda s: _turkish_sort_key(s.name))
                     form.school.choices = [(0, 'Okul Seçiniz')] + [(s.id, s.name) for s in schools]
                 except Exception as e:
                     app.logger.error(f"School options loading error: {str(e)}")
@@ -3143,55 +3224,60 @@ def complete_profile():
                 last_name = SecurityService.sanitize_input(form.last_name.data, 50)
                 class_no = SecurityService.sanitize_input(form.class_no.data, 10) if form.class_no.data else None
                 class_name = SecurityService.sanitize_input(form.class_name.data, 10) if form.class_name.data else None
-                school_id = form.school.data
-                
-                # ✅ Güvenlik kontrolleri
-                if not first_name or not last_name:
-                    flash('Ad ve soyad alanları zorunludur.', 'danger')
-                    return redirect(url_for('complete_profile'))
-                
-                # ✅ İsim doğrulama
-                if len(first_name) < 2 or len(first_name) > 50:
-                    flash('Ad 2-50 karakter arasında olmalıdır.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
-                if len(last_name) < 2 or len(last_name) > 50:
-                    flash('Soyad 2-50 karakter arasında olmalıdır.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
-                # ✅ İsim format kontrolü - sadece harf ve boşluk
+                school_id = form.school.data or 0
+                province_val = form.province.data or 0
+                district_val = form.district.data or 0
+                is_mezun = (class_no == 'Mezun')
+                validation_error = None
+
                 import re
                 name_pattern = r'^[a-zA-ZçğıöşüÇĞIİÖŞÜ\s]+$'
-                if not re.match(name_pattern, first_name):
-                    flash('Ad sadece harf ve boşluk içerebilir.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
-                if not re.match(name_pattern, last_name):
-                    flash('Soyad sadece harf ve boşluk içerebilir.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
-                # ✅ Sınıf doğrulama
-                allowed_classes = ['5', '6', '7', '8', '9', '10', '11', '12', 'LGS', 'TYT', 'AYT']
-                if class_no and class_no not in allowed_classes:
-                    flash('Geçersiz sınıf seçimi.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
-                # ✅ Okul ID doğrulama
-                if not school_id or school_id <= 0:
-                    flash('Lütfen geçerli bir okul seçiniz.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
-                # ✅ Okul varlık kontrolü
-                school_check = School.query.get(school_id)
-                if not school_check:
-                    flash('Seçilen okul bulunamadı.', 'danger')
-                    return redirect(url_for('complete_profile'))
-                
-                # ✅ Sınıf adı kontrolü (opsiyonel alan)
-                if class_name and (len(class_name) < 1 or len(class_name) > 10):
-                    flash('Sınıf adı 1-10 karakter arasında olmalıdır.', 'warning')
-                    return redirect(url_for('complete_profile'))
-                
+                allowed_classes = ['5', '6', '7', '8', '9', '10', '11', '12', 'Mezun']
+
+                if not first_name or not last_name:
+                    validation_error = 'Ad ve soyad alanları zorunludur.'
+                elif len(first_name) < 2 or len(first_name) > 50:
+                    validation_error = 'Ad 2-50 karakter arasında olmalıdır.'
+                elif len(last_name) < 2 or len(last_name) > 50:
+                    validation_error = 'Soyad 2-50 karakter arasında olmalıdır.'
+                elif not re.match(name_pattern, first_name):
+                    validation_error = 'Ad sadece harf ve boşluk içerebilir.'
+                elif not re.match(name_pattern, last_name):
+                    validation_error = 'Soyad sadece harf ve boşluk içerebilir.'
+                elif not class_no or class_no not in allowed_classes:
+                    validation_error = 'Lütfen geçerli bir sınıf seçiniz.'
+                elif class_name and not is_mezun and (len(class_name) < 1 or len(class_name) > 10):
+                    validation_error = 'Sınıf şubesi 1-10 karakter arasında olmalıdır.'
+
+                if not validation_error:
+                    if is_mezun:
+                        school_id = None
+                        class_name = None
+                    elif no_school:
+                        school_id = None
+                    else:
+                        if not school_id or school_id <= 0:
+                            validation_error = 'Lütfen bir okul seçiniz veya "Okulum listede yok" seçeneğini işaretleyiniz.'
+                        else:
+                            school_check = School.query.get(school_id)
+                            if not school_check:
+                                validation_error = 'Seçilen okul bulunamadı.'
+                            elif resolved_school_type and school_check.school_type_id != resolved_school_type.id:
+                                validation_error = 'Seçilen okul, seçtiğiniz sınıf düzeyiyle (Ortaokul/Lise) uyuşmuyor.'
+                            elif district_val <= 0 or school_check.district_id != district_val:
+                                validation_error = 'Seçilen okul, seçtiğiniz ilçeye ait değil.'
+                            elif province_val <= 0 or school_check.district.province_id != province_val:
+                                validation_error = 'Seçilen okul, seçtiğiniz ile ait değil.'
+
+                if validation_error:
+                    flash(validation_error, 'warning')
+                    return render_template('complete_profile.html',
+                                         form=form,
+                                         title='Profil Tamamla',
+                                         school_type_map=school_type_map,
+                                         special_provinces=special_provinces,
+                                         no_school=no_school)
+
                 # ✅ Güvenli profil güncelleme
                 old_data = {
                     'first_name': current_user.first_name,
@@ -3200,10 +3286,10 @@ def complete_profile():
                     'profile_completed': current_user.profile_completed
                 }
                 
-                current_user.first_name = first_name.title()  # İlk harfleri büyük yap
-                current_user.last_name = last_name.title()
+                current_user.first_name = _tr_title(first_name)
+                current_user.last_name = _tr_title(last_name)
                 current_user.class_no = class_no
-                current_user.class_name = class_name.upper() if class_name else None  # Sınıf adı büyük harf
+                current_user.class_name = class_name.upper() if class_name else None
                 current_user.school_id = school_id
                 current_user.profile_completed = True
                 current_user.profile_completed_date = datetime.utcnow()
@@ -3234,16 +3320,20 @@ def complete_profile():
                 app.logger.error(f"Profile completion error: {str(e)}")
                 app.logger.error(traceback.format_exc())
                 flash('Profil tamamlanırken bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.', 'danger')
-                return redirect(url_for('complete_profile'))
-        else:
-            # ✅ Form validation hataları
+        elif request.method == 'POST':
+            # ✅ Form validation hataları — redirect etmeden kullanıcı seçimlerini koru
             for field, errors in form.errors.items():
+                field_obj = getattr(form, field, None)
+                label = field_obj.label.text if field_obj else field
                 for error in errors:
-                    flash(f'{field}: {error}', 'danger')
+                    flash(f'{label}: {error}', 'danger')
 
         return render_template('complete_profile.html', 
                              form=form, 
-                             title='Profil Tamamla')
+                             title='Profil Tamamla',
+                             school_type_map=school_type_map,
+                             special_provinces=special_provinces,
+                             no_school=no_school)
                              
     except Exception as e:
         app.logger.error(f"Complete profile page error: {str(e)}")
@@ -3262,16 +3352,21 @@ def complete_profile():
 def profile():
     form = ProfileUpdateForm()
     
-    # Form seçeneklerini yükle
-    form.province.choices = [(p.id, p.name) for p in Province.query.order_by(Province.name).all()]
-    form.school_type.choices = [(st.id, st.name) for st in SchoolType.query.order_by(SchoolType.name).all()]
-    
     current_school = School.query.get(current_user.school_id) if current_user.school_id else None
+
+    # Form seçeneklerini Türkçe sıralı yükle (İlkokul gizli; mevcut okul İlkokul ise koru)
+    form.province.choices = [(p.id, p.name) for p in _get_sorted_provinces()]
+    if current_school and current_school.school_type and current_school.school_type.name == 'İlkokul':
+        st_list = SchoolType.query.order_by(SchoolType.name).all()
+    else:
+        st_list = SchoolType.query.filter(SchoolType.name != 'İlkokul').order_by(SchoolType.name).all()
+    form.school_type.choices = [(st.id, st.name) for st in st_list]
 
     if request.method == 'POST':
         # Province seçiliyse district'leri güncelle
         if form.province.data:
             districts = District.query.filter_by(province_id=form.province.data).all()
+            districts.sort(key=lambda d: _turkish_sort_key(d.name))
             form.district.choices = [(d.id, d.name) for d in districts]
         else:
             form.district.choices = [(0, 'Önce il seçin')]
@@ -3282,6 +3377,7 @@ def profile():
                 district_id=form.district.data,
                 school_type_id=form.school_type.data
             ).all()
+            schools.sort(key=lambda s: _turkish_sort_key(s.name))
             form.school.choices = [(s.id, s.name) for s in schools]
         else:
             form.school.choices = [(0, 'Önce ilçe ve okul türü seçin')]
@@ -3289,12 +3385,14 @@ def profile():
     elif current_school:
         # İlçe seçeneklerini yükle
         districts = District.query.filter_by(province_id=current_school.district.province_id).all()
+        districts.sort(key=lambda d: _turkish_sort_key(d.name))
         form.district.choices = [(d.id, d.name) for d in districts]
         # Okul seçeneklerini yükle
         schools = School.query.filter_by(
             district_id=current_school.district_id,
             school_type_id=current_school.school_type_id
         ).all()
+        schools.sort(key=lambda s: _turkish_sort_key(s.name))
         form.school.choices = [(s.id, s.name) for s in schools]
     else:
         form.district.choices = [(0, 'Önce il seçin')]

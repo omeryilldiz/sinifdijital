@@ -334,17 +334,17 @@ class CompleteProfileForm(FlaskForm):
         DataRequired(message='Soyad gereklidir'),
         Length(min=2, max=50, message='Soyad 2-50 karakter arasında olmalıdır')
     ])
-    province = SelectField('İl', coerce=int, validators=[
-        DataRequired(message='İl seçimi gereklidir')
+    province = SelectField('İl', coerce=int, default=0, validators=[
+        Optional()
     ])
-    district = SelectField('İlçe', coerce=int, validators=[
-        DataRequired(message='İlçe seçimi gereklidir')
+    district = SelectField('İlçe', coerce=int, default=0, validators=[
+        Optional()
     ])
-    school_type = SelectField('Okul Türü', coerce=int, validators=[
-        DataRequired(message='Okul türü seçimi gereklidir')
+    school_type = SelectField('Okul Türü', coerce=int, default=0, validators=[
+        Optional()
     ])
-    school = SelectField('Okul', coerce=int, validators=[
-        DataRequired(message='Okul seçimi gereklidir')
+    school = SelectField('Okul', coerce=int, default=0, validators=[
+        Optional()
     ])
     
     # ✅ YENİ SINIF SEÇENEKLERİ

@@ -456,20 +456,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function handleError(error) {
         console.error(error);
-        alert(error.message);
     }
 
     function resetSelects(selectIds) {
         selectIds.forEach(id => {
             const select = document.getElementById(id);
-            select.innerHTML = `<option value="0">${id === 'district' ? 'İlçe' : 'Okul'} seçiniz</option>`;
+            if (!select) return;
+            select.innerHTML = '';
+            const opt = document.createElement('option');
+            opt.value = '0';
+            opt.textContent = (id === 'district' ? 'İlçe' : 'Okul') + ' seçiniz';
+            select.appendChild(opt);
         });
     }
 
     function updateSelect(select, data, defaultText) {
-        select.innerHTML = `<option value="0">${defaultText}</option>`;
+        select.innerHTML = '';
+        const defOpt = document.createElement('option');
+        defOpt.value = '0';
+        defOpt.textContent = defaultText;
+        select.appendChild(defOpt);
         data.forEach(item => {
-            select.innerHTML += `<option value="${item.id}">${item.name}</option>`;
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.name;
+            select.appendChild(opt);
         });
     }
 

@@ -1,222 +1,633 @@
 {% extends "layout.html" %}
+
+{% block styles %}
+{{ super() }}
+{% include 'partials/auth_styles.html' %}
+<style>
+.sd-school-picker {
+    position: relative;
+}
+
+.sd-school-search-wrap {
+    position: relative;
+}
+
+.sd-school-search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748B;
+    pointer-events: none;
+    font-size: 0.95rem;
+}
+
+.sd-school-search-input {
+    padding-left: 38px;
+    padding-right: 36px;
+}
+
+.sd-school-clear-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: #64748B;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.sd-school-clear-btn:hover {
+    background: #F1F5F9;
+    color: #0F172A;
+}
+
+.sd-school-dropdown {
+    margin-top: 6px;
+    max-height: 210px;
+    overflow-y: auto;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    background: #FFFFFF;
+    display: none;
+}
+
+.sd-school-dropdown.is-open {
+    display: block;
+}
+
+.sd-school-option {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid #F1F5F9;
+    background: #FFFFFF;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+    color: #1E293B;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sd-school-option:last-child {
+    border-bottom: 0;
+}
+
+.sd-school-option:hover {
+    background: #F8FAFC;
+    color: #00457C;
+}
+
+.sd-school-option.is-selected {
+    background: rgba(0, 165, 173, 0.1);
+    color: #00457C;
+    font-weight: 600;
+}
+
+.sd-school-status {
+    padding: 10px 12px;
+    font-size: 0.85rem;
+    color: #64748B;
+    background: #F8FAFC;
+}
+
+.sd-location-disabled {
+    opacity: 0.52;
+    pointer-events: none;
+}
+
+.sd-inline-alert {
+    font-size: 0.86rem;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #B91C1C;
+    margin-bottom: 14px;
+    display: none;
+}
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <h2 class="mb-0">Profilini Tamamla</h2>
+<div class="auth-page">
+    <div class="auth-card">
+        <!-- Sol Editoryal Marka Paneli -->
+        <aside class="auth-brand-panel" aria-label="Profil tamamlama bilgisi">
+            <div class="auth-brand-top">
+                <div class="auth-brand-wordmark">
+                    <span class="auth-brand-sinif">Sınıf</span>
+                    <span class="auth-brand-dijital">Dijital</span>
                 </div>
-                <div class="card-body">
-                    <form method="POST" novalidate>
-                        {{ form.hidden_tag() }}
-
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.first_name.label(class="form-label") }}
-                                    {{ form.first_name(class="form-control") }}
-                                    {% if form.first_name.errors %}
-                                        <div class="text-danger">
-                                            {% for error in form.first_name.errors %}
-                                                <small>{{ error }}</small>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.last_name.label(class="form-label") }}
-                                    {{ form.last_name(class="form-control") }}
-                                    {% if form.last_name.errors %}
-                                        <div class="text-danger">
-                                            {% for error in form.last_name.errors %}
-                                                <small>{{ error }}</small>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.province.label(class="form-label") }}
-                                    {{ form.province(class="form-select", id="province") }}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.district.label(class="form-label") }}
-                                    {{ form.district(class="form-select", id="district") }}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.school_type.label(class="form-label") }}
-                                    {{ form.school_type(class="form-select", id="school_type") }}
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.school.label(class="form-label") }}
-                                    {{ form.school(class="form-select", id="school") }}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- ✅ Sınıf Seçimi Güncellendi -->
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.class_no.label(class="form-label") }}
-                                    {{ form.class_no(class="form-select", id="class_no") }}
-                                    {% if form.class_no.errors %}
-                                        <div class="text-danger">
-                                            {% for error in form.class_no.errors %}
-                                                <small>{{ error }}</small>
-                                            {% endfor %}
-                                        </div>
-                                    {% endif %}
-                                    <small class="form-text text-muted">
-                                        Sınıfınızı veya hazırlandığınız sınavı seçiniz
-                                    </small>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    {{ form.class_name.label(class="form-label") }}
-                                    {{ form.class_name(class="form-control", id="class_name", placeholder="Örn: A, B, C (İsteğe bağlı)") }}
-                                    <small class="form-text text-muted">
-                                        Şube bilgisi (İsteğe bağlı)
-                                    </small>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary">Profili Tamamla</button>
-                        </div>
-                    </form>
-                </div>
+                <div class="auth-accent-bar"></div>
+                <h1 class="auth-brand-title">Çalışma alanını sana özel hazırlayalım.</h1>
+                <p class="auth-brand-subtitle">
+                    Sınıf düzeyini ve okulunu seç; derslerin, testlerin ve okul sıralaman otomatik olarak eşleşsin.
+                </p>
             </div>
-        </div>
+
+            <ul class="auth-brand-list">
+                <li>
+                    <span class="auth-brand-bullet" aria-hidden="true"></span>
+                    <span>Seçtiğin sınıfa uygun otomatik müfredat ve testler</span>
+                </li>
+                <li>
+                    <span class="auth-brand-bullet" aria-hidden="true"></span>
+                    <span>Sınıf, okul ve il bazlı canlı başarı sıralaması</span>
+                </li>
+                <li>
+                    <span class="auth-brand-bullet" aria-hidden="true"></span>
+                    <span>Mezunsan veya okulun listede yoksa tek tıkla devam et</span>
+                </li>
+            </ul>
+
+            <!-- Minimalist İnce Çizgi Akademik Motif -->
+            <svg class="auth-brand-motif" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M24 176H196" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M44 196V24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M58 156C82 152 104 92 128 92C150 92 162 52 188 42" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="128" cy="92" r="5" stroke="currentColor" stroke-width="2"/>
+                <circle cx="188" cy="42" r="5" stroke="currentColor" stroke-width="2"/>
+                <rect x="64" y="42" width="44" height="32" rx="4" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M74 54H98M74 62H90" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </aside>
+
+        <!-- Sağ Profil Tamamlama Formu -->
+        <section class="auth-form-panel" aria-labelledby="completeProfileHeading">
+            <div class="auth-form-header">
+                <h2 id="completeProfileHeading" class="auth-form-title">Profilini Tamamla</h2>
+                <p class="auth-form-subtitle">Adını, sınıfını ve okul bilgilerini seçerek başla.</p>
+            </div>
+
+            <div id="profileFetchError" class="sd-inline-alert" role="alert"></div>
+
+            <form method="POST" id="completeProfileForm" novalidate>
+                {{ form.hidden_tag() }}
+                <input type="hidden" name="school_type" id="school_type" value="{{ form.school_type.data or 0 }}">
+
+                <!-- Ad & Soyad -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="{{ form.first_name.id }}" class="form-label auth-label">Ad</label>
+                        {% if form.first_name.errors %}
+                            {{ form.first_name(class="form-control auth-input is-invalid", autocomplete="given-name", placeholder="Adın") }}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.first_name.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% else %}
+                            {{ form.first_name(class="form-control auth-input", autocomplete="given-name", placeholder="Adın") }}
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.last_name.id }}" class="form-label auth-label">Soyad</label>
+                        {% if form.last_name.errors %}
+                            {{ form.last_name(class="form-control auth-input is-invalid", autocomplete="family-name", placeholder="Soyadın") }}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.last_name.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% else %}
+                            {{ form.last_name(class="form-control auth-input", autocomplete="family-name", placeholder="Soyadın") }}
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Sınıf & Şube (Önce sınıf seçilir, okul türü otomatik belirlenir) -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-7" id="classNoWrap">
+                        <label for="class_no" class="form-label auth-label">Sınıf / Sınav Hedefi</label>
+                        {% if form.class_no.errors %}
+                            {{ form.class_no(class="form-select auth-input is-invalid", id="class_no") }}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.class_no.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% else %}
+                            {{ form.class_no(class="form-select auth-input", id="class_no") }}
+                        {% endif %}
+                    </div>
+                    <div class="col-md-5" id="classNameWrap">
+                        <label for="class_name" class="form-label auth-label">Şube <span class="text-muted fw-normal">(İsteğe bağlı)</span></label>
+                        {{ form.class_name(class="form-select auth-input", id="class_name") }}
+                    </div>
+                </div>
+
+                <!-- Okul ve Konum Bölümü (Mezun seçilince gizlenir) -->
+                <div id="schoolSection">
+                    <div id="locationFields">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6" id="provinceWrap">
+                                <label for="province" class="form-label auth-label">İl</label>
+                                {{ form.province(class="form-select auth-input", id="province") }}
+                            </div>
+                            <div class="col-md-6" id="districtWrap">
+                                <label for="district" id="districtLabel" class="form-label auth-label">İlçe</label>
+                                {{ form.district(class="form-select auth-input", id="district") }}
+                            </div>
+                        </div>
+
+                        <!-- Aranabilir Okul Seçici -->
+                        <div class="mb-3">
+                            <label for="schoolSearch" class="form-label auth-label">Okul</label>
+                            {{ form.school(class="d-none", id="school") }}
+                            <div class="sd-school-picker" id="schoolPicker">
+                                <div class="sd-school-search-wrap">
+                                    <i class="bi bi-search sd-school-search-icon" aria-hidden="true"></i>
+                                    <input type="text"
+                                           id="schoolSearch"
+                                           class="form-control auth-input sd-school-search-input"
+                                           placeholder="Önce sınıf, il ve ilçe seçiniz"
+                                           autocomplete="off"
+                                           disabled>
+                                    <button type="button"
+                                            id="clearSchoolBtn"
+                                            class="sd-school-clear-btn d-none"
+                                            aria-label="Okul seçimini temizle">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                                <div id="schoolDropdown" class="sd-school-dropdown" role="listbox" aria-label="Okul listesi"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               value="1"
+                               id="noSchoolCheckbox"
+                               name="no_school"
+                               {% if no_school %}checked{% endif %}>
+                        <label class="form-check-label small text-secondary" for="noSchoolCheckbox">
+                            Okulum listede yok / Şimdilik okul seçmeden devam et
+                        </label>
+                    </div>
+                </div>
+
+                <div id="mezunInfoNote" class="auth-helper-box mb-4 d-none">
+                    <strong>Üniversite Hazırlık (Mezun):</strong> Okul ve şube bilgisi zorunlu değildir; doğrudan TYT ve AYT çalışma alanına geçebilirsin.
+                </div>
+
+                <button type="submit" id="completeProfileSubmitBtn" class="btn-auth-primary w-100">
+                    Profili Tamamla ve Başla
+                </button>
+            </form>
+        </section>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+{{ super() }}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Form elementlerini seç
-    const provinceSelect = document.getElementById('province');
-    const districtSelect = document.getElementById('district');
-    const schoolTypeSelect = document.getElementById('school_type');
-    const schoolSelect = document.getElementById('school');
+    const SCHOOL_TYPE_MAP = {{ (school_type_map or {})|tojson }};
+    const SPECIAL_PROVINCES = {{ (special_provinces or {})|tojson }};
+
+    const form = document.getElementById('completeProfileForm');
     const classNoSelect = document.getElementById('class_no');
-    const classNameField = document.getElementById('class_name');
+    const classNoWrap = document.getElementById('classNoWrap');
+    const classNameWrap = document.getElementById('classNameWrap');
+    const classNameSelect = document.getElementById('class_name');
+    const schoolSection = document.getElementById('schoolSection');
+    const locationFields = document.getElementById('locationFields');
+    const mezunInfoNote = document.getElementById('mezunInfoNote');
+    const schoolTypeInput = document.getElementById('school_type');
+    const provinceSelect = document.getElementById('province');
+    const districtWrap = document.getElementById('districtWrap');
+    const districtLabel = document.getElementById('districtLabel');
+    const districtSelect = document.getElementById('district');
+    const schoolSelect = document.getElementById('school');
+    const schoolSearch = document.getElementById('schoolSearch');
+    const clearSchoolBtn = document.getElementById('clearSchoolBtn');
+    const schoolDropdown = document.getElementById('schoolDropdown');
+    const noSchoolCheckbox = document.getElementById('noSchoolCheckbox');
+    const errorAlert = document.getElementById('profileFetchError');
+    const submitBtn = document.getElementById('completeProfileSubmitBtn');
 
-    // ✅ Null kontrolü ekle
-    if (!classNameField) {
-        console.error('class_name alanı bulunamadı!');
-        return;
+    let loadedSchools = [];
+
+    function trLower(str) {
+        return (str || '').replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase();
     }
 
-    // ✅ Sınıf seçimi değiştiğinde şube alanını kontrol et
-    classNoSelect.addEventListener('change', function() {
-        const selectedClass = this.value;
-        const classNameGroup = classNameField.closest('.form-group');
-        const helpText = classNameGroup ? classNameGroup.querySelector('.form-text') : null;
-        
-        // LGS, TYT, AYT seçilirse şube alanını gizle
-        if (['LGS', 'TYT', 'AYT'].includes(selectedClass)) {
-            classNameField.style.display = 'none';
-            if (helpText) helpText.style.display = 'none';
-            classNameField.value = ''; // Değeri temizle
-        } else {
-            classNameField.style.display = 'block';
-            if (helpText) helpText.style.display = 'block';
+    function showInlineError(msg) {
+        if (!errorAlert) return;
+        errorAlert.textContent = msg;
+        errorAlert.style.display = 'block';
+    }
+
+    function clearInlineError() {
+        if (!errorAlert) return;
+        errorAlert.textContent = '';
+        errorAlert.style.display = 'none';
+    }
+
+    function resolveSchoolTypeId(classVal) {
+        if (['5', '6', '7', '8'].includes(classVal)) {
+            return SCHOOL_TYPE_MAP.ortaokul || 0;
         }
-    });
-
-    // İl değiştiğinde
-    provinceSelect.addEventListener('change', function() {
-        const provinceId = this.value;
-        resetSelects(['district', 'school']);
-
-        if (!provinceId || provinceId == "0") return;
-
-        fetchDistricts(provinceId);
-    });
-
-    // İlçe veya okul türü değiştiğinde
-    [districtSelect, schoolTypeSelect].forEach(select => {
-        select.addEventListener('change', function() {
-            const districtId = districtSelect.value;
-            const schoolTypeId = schoolTypeSelect.value;
-            updateSchools(districtId, schoolTypeId);
-        });
-    });
-
-    // İlçeleri getir
-    function fetchDistricts(provinceId) {
-        fetch(`/get_districts/${provinceId}`)
-            .then(handleResponse)
-            .then(data => {
-                updateSelect(districtSelect, data, 'İlçe seçiniz');
-            })
-            .catch(handleError);
+        if (['9', '10', '11', '12'].includes(classVal)) {
+            return SCHOOL_TYPE_MAP.lise || 0;
+        }
+        return 0;
     }
 
-    // Okulları güncelle
-    function updateSchools(districtId, schoolTypeId) {
-        if (!districtId || !schoolTypeId || districtId == "0" || schoolTypeId == "0") {
-            resetSelects(['school']);
+    function setSelectOptions(selectEl, items, defaultLabel, selectedValue) {
+        selectEl.innerHTML = '';
+        const defOpt = document.createElement('option');
+        defOpt.value = '0';
+        defOpt.textContent = defaultLabel;
+        selectEl.appendChild(defOpt);
+
+        items.forEach(function(item) {
+            const opt = document.createElement('option');
+            opt.value = String(item.id);
+            opt.textContent = item.name;
+            if (selectedValue && String(item.id) === String(selectedValue)) {
+                opt.selected = true;
+            }
+            selectEl.appendChild(opt);
+        });
+    }
+
+    function resetSchools(placeholderText) {
+        loadedSchools = [];
+        setSelectOptions(schoolSelect, [], 'Okul seçiniz', '0');
+        schoolSelect.value = '0';
+        schoolSearch.value = '';
+        schoolSearch.disabled = true;
+        schoolSearch.placeholder = placeholderText || 'Önce sınıf, il ve ilçe seçiniz';
+        clearSchoolBtn.classList.add('d-none');
+        schoolDropdown.innerHTML = '';
+        schoolDropdown.classList.remove('is-open');
+    }
+
+    function renderSchoolDropdown(filterText) {
+        schoolDropdown.innerHTML = '';
+        if (!loadedSchools.length) {
+            const empty = document.createElement('div');
+            empty.className = 'sd-school-status';
+            empty.textContent = 'Bu ilçe ve sınıf düzeyinde kayıtlı okul bulunamadı. "Okulum listede yok" seçeneğini kullanabilirsin.';
+            schoolDropdown.appendChild(empty);
+            schoolDropdown.classList.add('is-open');
             return;
         }
 
-        fetch(`/get_schools_filtered/${districtId}/${schoolTypeId}`)
-            .then(handleResponse)
-            .then(data => {
-                updateSelect(schoolSelect, data, 'Okul seçiniz');
+        const q = trLower((filterText || '').trim());
+        const matches = q
+            ? loadedSchools.filter(function(s) { return trLower(s.name).includes(q); })
+            : loadedSchools;
+
+        if (!matches.length) {
+            const empty = document.createElement('div');
+            empty.className = 'sd-school-status';
+            empty.textContent = 'Aramana uygun okul bulunamadı.';
+            schoolDropdown.appendChild(empty);
+            schoolDropdown.classList.add('is-open');
+            return;
+        }
+
+        const currentId = String(schoolSelect.value || '0');
+        matches.slice(0, 120).forEach(function(item) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'sd-school-option' + (String(item.id) === currentId ? ' is-selected' : '');
+            btn.setAttribute('role', 'option');
+            btn.setAttribute('aria-selected', String(item.id) === currentId ? 'true' : 'false');
+            btn.textContent = item.name;
+            btn.addEventListener('click', function() {
+                schoolSelect.value = String(item.id);
+                schoolSearch.value = item.name;
+                clearSchoolBtn.classList.remove('d-none');
+                schoolDropdown.classList.remove('is-open');
+                clearInlineError();
+            });
+            schoolDropdown.appendChild(btn);
+        });
+    }
+
+    function fetchSchools() {
+        const districtId = districtSelect.value;
+        const schoolTypeId = schoolTypeInput.value;
+
+        if (noSchoolCheckbox.checked || classNoSelect.value === 'Mezun') {
+            return;
+        }
+        if (!schoolTypeId || schoolTypeId === '0') {
+            resetSchools('Önce sınıf düzeyini seçiniz');
+            return;
+        }
+        if (!districtId || districtId === '0') {
+            resetSchools('Önce ilçe seçiniz');
+            return;
+        }
+
+        schoolSearch.disabled = true;
+        schoolSearch.value = '';
+        schoolSearch.placeholder = 'Okullar yükleniyor...';
+        clearSchoolBtn.classList.add('d-none');
+
+        fetch('/get_schools_filtered/' + encodeURIComponent(districtId) + '/' + encodeURIComponent(schoolTypeId))
+            .then(function(res) {
+                if (!res.ok) throw new Error('Okul listesi yüklenemedi. Lütfen tekrar dene.');
+                return res.json();
             })
-            .catch(handleError);
+            .then(function(data) {
+                loadedSchools = Array.isArray(data) ? data : [];
+                setSelectOptions(schoolSelect, loadedSchools, 'Okul seçiniz', '0');
+                schoolSearch.disabled = false;
+                schoolSearch.placeholder = loadedSchools.length
+                    ? 'Okul adını yazarak ara (' + loadedSchools.length + ' okul)...'
+                    : 'Bu seçimde kayıtlı okul bulunamadı';
+                renderSchoolDropdown('');
+                if (!loadedSchools.length) {
+                    schoolDropdown.classList.add('is-open');
+                } else {
+                    schoolDropdown.classList.remove('is-open');
+                }
+            })
+            .catch(function(err) {
+                resetSchools('Okullar yüklenemedi');
+                showInlineError(err.message);
+            });
     }
 
-    // Yardımcı fonksiyonlar
-    function handleResponse(response) {
-        if (!response.ok) throw new Error('Veri yüklenirken hata oluştu');
-        return response.json();
+    function updateDistrictUiForProvince(provinceId) {
+        const pid = String(provinceId || '0');
+        if (SPECIAL_PROVINCES.yurtdisi && pid === String(SPECIAL_PROVINCES.yurtdisi)) {
+            districtLabel.textContent = 'Ülke';
+            districtWrap.classList.remove('d-none');
+        } else if (SPECIAL_PROVINCES.acikogretim && pid === String(SPECIAL_PROVINCES.acikogretim)) {
+            districtLabel.textContent = 'İlçe';
+            districtWrap.classList.add('d-none');
+        } else {
+            districtLabel.textContent = 'İlçe';
+            districtWrap.classList.remove('d-none');
+        }
     }
 
-    function handleError(error) {
-        console.error(error);
-        alert(error.message);
+    function fetchDistricts(provinceId, preselectedDistrictId) {
+        updateDistrictUiForProvince(provinceId);
+        if (!provinceId || provinceId === '0') {
+            setSelectOptions(districtSelect, [], 'İlçe seçiniz', '0');
+            resetSchools('Önce il ve ilçe seçiniz');
+            return;
+        }
+
+        fetch('/get_districts/' + encodeURIComponent(provinceId))
+            .then(function(res) {
+                if (!res.ok) throw new Error('İlçe listesi yüklenemedi. Lütfen tekrar dene.');
+                return res.json();
+            })
+            .then(function(data) {
+                const list = Array.isArray(data) ? data : [];
+                const isAcikogretim = SPECIAL_PROVINCES.acikogretim && String(provinceId) === String(SPECIAL_PROVINCES.acikogretim);
+                const targetSelected = preselectedDistrictId || (isAcikogretim && list.length === 1 ? String(list[0].id) : '0');
+                const defaultLbl = (SPECIAL_PROVINCES.yurtdisi && String(provinceId) === String(SPECIAL_PROVINCES.yurtdisi))
+                    ? 'Ülke seçiniz'
+                    : 'İlçe seçiniz';
+                setSelectOptions(districtSelect, list, defaultLbl, targetSelected);
+
+                if (targetSelected && targetSelected !== '0') {
+                    fetchSchools();
+                } else {
+                    resetSchools('Önce ilçe seçiniz');
+                }
+            })
+            .catch(function(err) {
+                showInlineError(err.message);
+            });
     }
 
-    function resetSelects(selectIds) {
-        selectIds.forEach(id => {
-            const select = document.getElementById(id);
-            if (select) {
-                select.innerHTML = `<option value="0">${id === 'district' ? 'İlçe' : 'Okul'} seçiniz</option>`;
+    function syncClassAndSchoolVisibility(preserveExistingSchools) {
+        const selectedClass = classNoSelect.value;
+        const isMezun = (selectedClass === 'Mezun');
+        const resolvedType = resolveSchoolTypeId(selectedClass);
+        schoolTypeInput.value = String(resolvedType);
+
+        if (isMezun) {
+            classNameWrap.classList.add('d-none');
+            classNoWrap.classList.remove('col-md-7');
+            classNoWrap.classList.add('col-12');
+            classNameSelect.value = '';
+            schoolSection.classList.add('d-none');
+            mezunInfoNote.classList.remove('d-none');
+        } else {
+            classNameWrap.classList.remove('d-none');
+            classNoWrap.classList.add('col-md-7');
+            classNoWrap.classList.remove('col-12');
+            schoolSection.classList.remove('d-none');
+            mezunInfoNote.classList.add('d-none');
+
+            if (!preserveExistingSchools && districtSelect.value && districtSelect.value !== '0' && resolvedType > 0) {
+                fetchSchools();
+            } else if (!selectedClass) {
+                resetSchools('Önce sınıf düzeyini seçiniz');
             }
+        }
+    }
+
+    function syncNoSchoolState() {
+        if (noSchoolCheckbox.checked) {
+            locationFields.classList.add('sd-location-disabled');
+            schoolSelect.value = '0';
+            schoolSearch.value = '';
+            schoolDropdown.classList.remove('is-open');
+        } else {
+            locationFields.classList.remove('sd-location-disabled');
+        }
+    }
+
+    // Event bindings
+    classNoSelect.addEventListener('change', function() {
+        clearInlineError();
+        syncClassAndSchoolVisibility(false);
+    });
+
+    provinceSelect.addEventListener('change', function() {
+        clearInlineError();
+        resetSchools('Önce ilçe seçiniz');
+        fetchDistricts(this.value, null);
+    });
+
+    districtSelect.addEventListener('change', function() {
+        clearInlineError();
+        fetchSchools();
+    });
+
+    noSchoolCheckbox.addEventListener('change', function() {
+        clearInlineError();
+        syncNoSchoolState();
+    });
+
+    schoolSearch.addEventListener('focus', function() {
+        if (!schoolSearch.disabled) {
+            renderSchoolDropdown(schoolSearch.value);
+            schoolDropdown.classList.add('is-open');
+        }
+    });
+
+    schoolSearch.addEventListener('input', function() {
+        schoolSelect.value = '0';
+        clearSchoolBtn.classList.toggle('d-none', !schoolSearch.value);
+        renderSchoolDropdown(schoolSearch.value);
+        schoolDropdown.classList.add('is-open');
+    });
+
+    clearSchoolBtn.addEventListener('click', function() {
+        schoolSelect.value = '0';
+        schoolSearch.value = '';
+        clearSchoolBtn.classList.add('d-none');
+        renderSchoolDropdown('');
+        schoolSearch.focus();
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('#schoolPicker')) {
+            schoolDropdown.classList.remove('is-open');
+        }
+    });
+
+    if (form && submitBtn) {
+        form.addEventListener('submit', function() {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Kaydediliyor...';
         });
     }
 
-    function updateSelect(select, data, defaultText) {
-        select.innerHTML = `<option value="0">${defaultText}</option>`;
-        data.forEach(item => {
-            select.innerHTML += `<option value="${item.id}">${item.name}</option>`;
-        });
-    }
+    // İlk yükleme: sunucudan gelen mevcut seçenekleri (POST hata dönüşü dahil) koru
+    (function bootstrapExistingSelections() {
+        updateDistrictUiForProvince(provinceSelect.value);
+        syncNoSchoolState();
 
-    // Sayfa yüklendiğinde sınıf kontrolü yap
-    classNoSelect.dispatchEvent(new Event('change'));
+        const initialOptions = Array.from(schoolSelect.options)
+            .filter(function(opt) { return opt.value && opt.value !== '0'; })
+            .map(function(opt) { return { id: opt.value, name: opt.textContent }; });
+
+        if (initialOptions.length > 0) {
+            loadedSchools = initialOptions;
+            schoolSearch.disabled = false;
+            schoolSearch.placeholder = 'Okul adını yazarak ara (' + loadedSchools.length + ' okul)...';
+            const selectedOpt = schoolSelect.options[schoolSelect.selectedIndex];
+            if (selectedOpt && selectedOpt.value !== '0') {
+                schoolSearch.value = selectedOpt.textContent;
+                clearSchoolBtn.classList.remove('d-none');
+            }
+            syncClassAndSchoolVisibility(true);
+        } else {
+            syncClassAndSchoolVisibility(false);
+        }
+    })();
 });
 </script>
 {% endblock %}
