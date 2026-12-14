@@ -22,11 +22,17 @@
 }
 
 .sd-competition-card {
-    background: linear-gradient(135deg, #00457C 0%, #006B8F 100%);
-    color: #FFFFFF;
+    background: linear-gradient(145deg, #EFF6FF 0%, #DBEAFE 100%);
+    border: 1px solid #BFDBFE;
+    color: #00457C;
     border-radius: 14px;
-    padding: 22px 24px;
+    padding: 20px 24px;
     margin-bottom: 20px;
+}
+
+.sd-competition-card p,
+.sd-competition-card small {
+    color: #334155;
 }
 
 .sd-profile-card {
@@ -119,19 +125,20 @@
 
 .sd-school-search-input {
     padding-left: 38px;
-    padding-right: 36px;
+    padding-right: 68px;
 }
 
 .sd-school-clear-btn {
     position: absolute;
-    right: 8px;
+    right: 36px;
     top: 50%;
     transform: translateY(-50%);
     border: 0;
     background: transparent;
     color: #64748B;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.78rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -144,13 +151,45 @@
     color: #0F172A;
 }
 
+.sd-school-toggle-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: #64748B;
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.sd-school-toggle-btn:hover:not(:disabled) {
+    background: #F1F5F9;
+    color: #00457C;
+}
+
+.sd-school-toggle-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
 .sd-school-dropdown {
-    margin-top: 6px;
-    max-height: 210px;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    max-height: 240px;
     overflow-y: auto;
     border: 1px solid #CBD5E1;
     border-radius: 10px;
     background: #FFFFFF;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
     display: none;
 }
 
@@ -207,11 +246,32 @@
     margin-bottom: 16px;
     display: none;
 }
+
+@media (max-width: 575.98px) {
+    .sd-profile-header,
+    .sd-competition-card,
+    .sd-profile-card,
+    .sd-security-card {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    #profileSubmitBtn,
+    .sd-btn-accent {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .sd-form-actions {
+        flex-direction: column-reverse;
+        align-items: stretch !important;
+    }
+}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="container-fluid px-2 px-md-3 py-2">
     <!-- Profil Başlığı -->
     <div class="sd-profile-header">
         <div class="row align-items-center g-3">
@@ -393,6 +453,13 @@
                                         aria-label="Okul seçimini temizle">
                                     <i class="bi bi-x-lg" aria-hidden="true"></i>
                                 </button>
+                                <button type="button"
+                                        id="toggleSchoolDropdownBtn"
+                                        class="sd-school-toggle-btn"
+                                        aria-label="Okul listesini aç/kapat"
+                                        disabled>
+                                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                </button>
                             </div>
                             <div id="schoolDropdown" class="sd-school-dropdown" role="listbox" aria-label="Okul listesi"></div>
                         </div>
@@ -416,7 +483,7 @@
                 <strong>Üniversite Hazırlık (Mezun):</strong> Okul ve şube bilgisi zorunlu değildir.
             </div>
 
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 sd-form-actions">
                 <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Panele Dön
                 </a>
@@ -478,6 +545,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const schoolSelect = document.getElementById('school');
     const schoolSearch = document.getElementById('schoolSearch');
     const clearSchoolBtn = document.getElementById('clearSchoolBtn');
+    const toggleSchoolDropdownBtn = document.getElementById('toggleSchoolDropdownBtn');
     const schoolDropdown = document.getElementById('schoolDropdown');
     const noSchoolCheckbox = document.getElementById('noSchoolCheckbox');
     const errorAlert = document.getElementById('profileFetchError');
@@ -547,6 +615,7 @@ document.addEventListener('DOMContentLoaded', function() {
         schoolSelect.value = '0';
         schoolSearch.value = '';
         schoolSearch.disabled = true;
+        if (toggleSchoolDropdownBtn) toggleSchoolDropdownBtn.disabled = true;
         schoolSearch.placeholder = placeholderText || 'Önce sınıf, il ve ilçe seçiniz';
         clearSchoolBtn.classList.add('d-none');
         schoolDropdown.innerHTML = '';
@@ -614,6 +683,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         schoolSearch.disabled = true;
+        if (toggleSchoolDropdownBtn) toggleSchoolDropdownBtn.disabled = true;
         schoolSearch.value = '';
         schoolSearch.placeholder = 'Okullar yükleniyor...';
         clearSchoolBtn.classList.add('d-none');
@@ -627,6 +697,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 loadedSchools = Array.isArray(data) ? data : [];
                 setSelectOptions(schoolSelect, loadedSchools, 'Okul seçiniz', '0');
                 schoolSearch.disabled = false;
+                if (toggleSchoolDropdownBtn) toggleSchoolDropdownBtn.disabled = false;
                 schoolSearch.placeholder = loadedSchools.length
                     ? 'Okul adını yazarak ara (' + loadedSchools.length + ' okul)...'
                     : 'Bu seçimde kayıtlı okul bulunamadı';
@@ -757,12 +828,28 @@ document.addEventListener('DOMContentLoaded', function() {
         syncNoSchoolState();
     });
 
-    schoolSearch.addEventListener('focus', function() {
-        if (!schoolSearch.disabled) {
-            renderSchoolDropdown(schoolSearch.value);
-            schoolDropdown.classList.add('is-open');
-        }
-    });
+    function openSchoolDropdown() {
+        if (schoolSearch.disabled) return;
+        const hasSelectedSchool = schoolSelect.value && schoolSelect.value !== '0';
+        renderSchoolDropdown(hasSelectedSchool ? '' : schoolSearch.value);
+        schoolDropdown.classList.add('is-open');
+    }
+
+    schoolSearch.addEventListener('focus', openSchoolDropdown);
+    schoolSearch.addEventListener('click', openSchoolDropdown);
+
+    if (toggleSchoolDropdownBtn) {
+        toggleSchoolDropdownBtn.addEventListener('click', function() {
+            if (schoolSearch.disabled) return;
+            if (schoolDropdown.classList.contains('is-open')) {
+                schoolDropdown.classList.remove('is-open');
+            } else {
+                renderSchoolDropdown('');
+                schoolDropdown.classList.add('is-open');
+                schoolSearch.focus();
+            }
+        });
+    }
 
     schoolSearch.addEventListener('input', function() {
         schoolSelect.value = '0';
@@ -803,6 +890,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (initialOptions.length > 0) {
             loadedSchools = initialOptions;
             schoolSearch.disabled = false;
+            if (toggleSchoolDropdownBtn) toggleSchoolDropdownBtn.disabled = false;
             schoolSearch.placeholder = 'Okul adını yazarak ara (' + loadedSchools.length + ' okul)...';
             const selectedOpt = schoolSelect.options[schoolSelect.selectedIndex];
             if (selectedOpt && selectedOpt.value !== '0') {

@@ -1,70 +1,120 @@
-{% extends "admin.html" %}
-{% block content %}
-<div class="container mt-4">
-    <h2 class="mb-4">Slaytı Düzenle</h2>
-    <form method="POST" enctype="multipart/form-data">
-        {{ form.hidden_tag() }}
-        <div class="mb-3">
-            {{ form.title.label(class="form-label") }}
-            {{ form.title(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.description.label(class="form-label") }}
-            {{ form.description(class="form-control", rows="3") }}
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Mevcut Görsel:</label><br>
-            {% if slide.image_path %}
-                <img src="{{ url_for('static', filename='homepage_slides/' ~ slide.image_path) }}" alt="Görsel" style="max-width: 120px; max-height: 90px;">
-            {% else %}
-                <span class="text-muted">Yok</span>
-            {% endif %}
-        </div>
-        <div class="mb-3">
-            {{ form.image.label(class="form-label") }}
-            {{ form.image(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.button_text.label(class="form-label") }}
-            {{ form.button_text(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.button_url.label(class="form-label") }}
-            {{ form.button_url(class="form-select") }}
-        </div>
+{% extends "admin_layout.html" %}
 
-        <!-- Custom URL alanı - JavaScript ile göster/gizle -->
-        <div class="mb-3" id="custom_url_container" style="display: none;">
-            {{ form.custom_url.label(class="form-label") }}
-            {{ form.custom_url(class="form-control", placeholder="https://example.com") }}
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 920px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h4 fw-bold mb-1" style="color: #00457C;">Slaytı Düzenle</h2>
+            <p class="text-muted small mb-0">Slayt içeriğini, görselini ve yayın durumunu güncelleyin.</p>
         </div>
-        <div class="mb-3" id="phone_number_container" style="display: none;">
-            {{ form.phone_number.label(class="form-label") }}
-            {{ form.phone_number(class="form-control", placeholder="05XX XXX XX XX") }}
+        <a href="{{ url_for('list_homepage_slides') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Listeye Dön
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form method="POST" enctype="multipart/form-data">
+                {{ form.hidden_tag() }}
+
+                <div class="mb-3">
+                    {{ form.title.label(class="form-label fw-semibold") }}
+                    {{ form.title(class="form-control" + (" is-invalid" if form.title.errors else "")) }}
+                    {% for err in form.title.errors %}
+                        <div class="invalid-feedback d-block">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.description.label(class="form-label fw-semibold") }}
+                    {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="3") }}
+                    {% for err in form.description.errors %}
+                        <div class="invalid-feedback d-block">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                {% if slide.image_path %}
+                <div class="mb-3 p-3 rounded border bg-light">
+                    <label class="form-label fw-semibold d-block mb-2">Mevcut Görsel</label>
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <img src="{{ url_for('static', filename='homepage_slides/' ~ slide.image_path) }}"
+                             alt="{{ slide.title | striptags }}"
+                             class="rounded border bg-white"
+                             style="max-width: 160px; max-height: 100px; object-fit: contain;">
+                        <div class="form-check">
+                            {{ form.remove_image(class="form-check-input") }}
+                            {{ form.remove_image.label(class="form-check-label text-danger fw-medium") }}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    {{ form.image.label(class="form-label fw-semibold") }}
+                    {{ form.image(class="form-control" + (" is-invalid" if form.image.errors else ""), accept=".jpg,.jpeg,.png,.webp") }}
+                    <div class="form-text">JPG, PNG veya WebP · Maks. 5 MB · Yeni görsel yüklerseniz mevcut görselin yerini alır.</div>
+                    {% for err in form.image.errors %}
+                        <div class="invalid-feedback d-block">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        {{ form.button_text.label(class="form-label fw-semibold") }}
+                        {{ form.button_text(class="form-control") }}
+                    </div>
+                    <div class="col-md-6">
+                        {{ form.button_url.label(class="form-label fw-semibold") }}
+                        {{ form.button_url(class="form-select") }}
+                    </div>
+                </div>
+
+                <div class="mb-3" id="custom_url_container" style="display: none;">
+                    {{ form.custom_url.label(class="form-label fw-semibold") }}
+                    {{ form.custom_url(class="form-control", placeholder="https://example.com") }}
+                </div>
+                <div class="mb-3" id="phone_number_container" style="display: none;">
+                    {{ form.phone_number.label(class="form-label fw-semibold") }}
+                    {{ form.phone_number(class="form-control", placeholder="05XX XXX XX XX") }}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        {{ form.badge_text.label(class="form-label fw-semibold") }}
+                        {{ form.badge_text(class="form-control") }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ form.badge_color.label(class="form-label fw-semibold") }}
+                        {{ form.badge_color(class="form-select") }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ form.slide_type.label(class="form-label fw-semibold") }}
+                        {{ form.slide_type(class="form-select") }}
+                    </div>
+                </div>
+
+                <div class="row g-3 align-items-center mb-4">
+                    <div class="col-md-4">
+                        {{ form.order.label(class="form-label fw-semibold") }}
+                        {{ form.order(class="form-control") }}
+                    </div>
+                    <div class="col-md-8 pt-md-4">
+                        <div class="form-check">
+                            {{ form.is_active(class="form-check-input") }}
+                            {{ form.is_active.label(class="form-check-label fw-semibold") }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-check-lg me-1"></i> Güncelle
+                    </button>
+                    <a href="{{ url_for('list_homepage_slides') }}" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
         </div>
-        <div class="mb-3">
-            {{ form.badge_text.label(class="form-label") }}
-            {{ form.badge_text(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.badge_color.label(class="form-label") }}
-            {{ form.badge_color(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.slide_type.label(class="form-label") }}
-            {{ form.slide_type(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.order.label(class="form-label") }}
-            {{ form.order(class="form-control") }}
-        </div>
-        <div class="form-check mb-3">
-            {{ form.is_active(class="form-check-input") }}
-            {{ form.is_active.label(class="form-check-label") }}
-        </div>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-        <a href="{{ url_for('list_homepage_slides') }}" class="btn btn-secondary">Geri Dön</a>
-    </form>
+    </div>
 </div>
 
 <script>
@@ -72,16 +122,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const buttonUrlSelect = document.getElementById('button_url');
     const customUrlContainer = document.getElementById('custom_url_container');
     const phoneNumberContainer = document.getElementById('phone_number_container');
-    
+
     function toggleFields() {
         customUrlContainer.style.display = buttonUrlSelect.value === 'custom' ? 'block' : 'none';
         phoneNumberContainer.style.display = (buttonUrlSelect.value === 'tel' || buttonUrlSelect.value === 'whatsapp') ? 'block' : 'none';
     }
-    
-    // Sayfa ilk yüklendiğinde kontrol et
+
     toggleFields();
-    
-    // Select değiştiğinde kontrol et
     buttonUrlSelect.addEventListener('change', toggleFields);
 });
 </script>

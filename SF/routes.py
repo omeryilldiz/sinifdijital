@@ -5654,6 +5654,65 @@ def add_soru():
     
     
 
+def _resolve_slide_button_url(form):
+    """Slayt formundan güvenli ve tutarlı buton URL'si üretir."""
+    url_type = form.button_url.data or ''
+    if url_type == 'custom':
+        return (form.custom_url.data or '').strip()
+    if url_type == 'tel':
+        phone = (form.phone_number.data or '').replace(' ', '').replace('-', '').strip()
+        return f"tel:{phone}" if phone else ''
+    if url_type == 'whatsapp':
+        phone = (form.phone_number.data or '').replace(' ', '').replace('-', '').strip()
+        if not phone:
+            return ''
+        if not phone.startswith('90'):
+            phone = '90' + phone.lstrip('0')
+        return f"https://wa.me/{phone}"
+    return url_type
+
+
+def _save_slide_image(image_file):
+    """Slayt görselini uzantı/boyut doğrulaması ve benzersiz adla kaydeder."""
+    import uuid
+    allowed_exts = {'jpg', 'jpeg', 'png', 'webp'}
+    orig_name = secure_filename(image_file.filename or '')
+    ext = orig_name.rsplit('.', 1)[-1].lower() if '.' in orig_name else ''
+    if ext not in allowed_exts:
+        raise ValueError('Sadece JPG, PNG veya WebP görsel yükleyebilirsiniz.')
+
+    stream = image_file.stream
+    stream.seek(0, os.SEEK_END)
+    size_bytes = stream.tell()
+    stream.seek(0)
+    if size_bytes > 5 * 1024 * 1024:
+        raise ValueError('Görsel boyutu en fazla 5 MB olabilir.')
+
+    upload_folder = os.path.join(current_app.root_path, 'static', 'homepage_slides')
+    os.makedirs(upload_folder, exist_ok=True)
+    stem = (orig_name.rsplit('.', 1)[0] or 'slide')[:40]
+    unique_prefix = uuid.uuid4().hex[:12]
+
+    try:
+        from PIL import Image
+        img = Image.open(stream)
+        if img.mode in ('RGBA', 'LA') or (img.mode == 'P' and 'transparency' in img.info):
+            img = img.convert('RGBA')
+        else:
+            img = img.convert('RGB')
+        if img.width > 1400:
+            new_height = int((1400 / img.width) * img.height)
+            img = img.resize((1400, new_height), Image.LANCZOS)
+        out_name = f"{unique_prefix}_{stem}.webp"
+        img.save(os.path.join(upload_folder, out_name), 'WEBP', quality=82, method=6)
+        return out_name
+    except ImportError:
+        stream.seek(0)
+        out_name = f"{unique_prefix}_{stem}.{ext}"
+        image_file.save(os.path.join(upload_folder, out_name))
+        return out_name
+
+
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/homepage-slide/add', methods=['GET', 'POST'])
 @admin_required
 def add_homepage_slide():
@@ -5661,28 +5720,14 @@ def add_homepage_slide():
     if form.validate_on_submit():
         image_path = None
         image_file = form.image.data
-        if image_file:
-            filename = secure_filename(image_file.filename)
-            upload_folder = os.path.join(current_app.root_path, 'static', 'homepage_slides')
-            os.makedirs(upload_folder, exist_ok=True)
-            image_file.save(os.path.join(upload_folder, filename))
-            image_path = filename
+        if image_file and getattr(image_file, 'filename', ''):
+            try:
+                image_path = _save_slide_image(image_file)
+            except ValueError as err:
+                flash(str(err), 'danger')
+                return render_template('admin/add_homepage_slide.html', form=form)
 
-        # Custom URL kontrolü - Eğer 'custom' seçildiyse, custom_url'yi kullan
-        if form.button_url.data == 'custom':
-            button_url = form.custom_url.data
-        elif form.button_url.data == 'tel':
-            # Telefon formatını düzenle
-            phone = form.phone_number.data.replace(" ", "").replace("-", "")
-            button_url = f"tel:{phone}"
-        elif form.button_url.data == 'whatsapp':
-            # WhatsApp formatını düzenle
-            phone = form.phone_number.data.replace(" ", "").replace("-", "")
-            if not phone.startswith("90"):  # Türkiye alan kodu
-                phone = "90" + phone.lstrip("0")  # Başındaki 0'ı kaldır
-            button_url = f"https://wa.me/{phone}"
-        else:
-            button_url = form.button_url.data
+        button_url = _resolve_slide_button_url(form)
 
         slide = HomepageSlide(
             title=form.title.data,
@@ -5703,8 +5748,6 @@ def add_homepage_slide():
     return render_template('admin/add_homepage_slide.html', form=form)
 
 
-
-
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/homepage-slides')
 @admin_required
 def list_homepage_slides():
@@ -5712,76 +5755,75 @@ def list_homepage_slides():
     return render_template('admin/list_homepage_slides.html', slides=slides)
 
 
-
-
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/homepage-slide/<int:slide_id>/edit', methods=['GET', 'POST'])
 @admin_required
 def edit_homepage_slide(slide_id):
     slide = HomepageSlide.query.get_or_404(slide_id)
     form = HomepageSlideForm(obj=slide)
-    
+
     if form.validate_on_submit():
         image_file = form.image.data
-        if image_file:
-            # Mevcut görseli sil
+        if image_file and getattr(image_file, 'filename', ''):
+            try:
+                new_filename = _save_slide_image(image_file)
+            except ValueError as err:
+                flash(str(err), 'danger')
+                return render_template('admin/edit_homepage_slide.html', form=form, slide=slide)
             if slide.image_path:
                 old_image_path = os.path.join(current_app.root_path, 'static', 'homepage_slides', slide.image_path)
                 if os.path.exists(old_image_path):
                     os.remove(old_image_path)
-            # Yeni görseli kaydet
-            filename = secure_filename(image_file.filename)
-            upload_folder = os.path.join(current_app.root_path, 'static', 'homepage_slides')
-            os.makedirs(upload_folder, exist_ok=True)
-            image_file.save(os.path.join(upload_folder, filename))
-            slide.image_path = filename
-        
-        # Diğer alanları güncelle
+            slide.image_path = new_filename
+        elif form.remove_image.data and slide.image_path:
+            old_image_path = os.path.join(current_app.root_path, 'static', 'homepage_slides', slide.image_path)
+            if os.path.exists(old_image_path):
+                os.remove(old_image_path)
+            slide.image_path = None
+
         slide.title = form.title.data
         slide.description = form.description.data
         slide.button_text = form.button_text.data
-        
-        # Custom URL kontrolü - Eğer 'custom' seçildiyse, custom_url'yi kullan
-        if form.button_url.data == 'custom':
-            slide.button_url = form.custom_url.data
-        elif form.button_url.data == 'tel':
-            # Telefon formatını düzenle
-            phone = form.phone_number.data.replace(" ", "").replace("-", "")
-            slide.button_url = f"tel:{phone}"
-        elif form.button_url.data == 'whatsapp':
-            # WhatsApp formatını düzenle
-            phone = form.phone_number.data.replace(" ", "").replace("-", "")
-            if not phone.startswith("90"):  # Türkiye alan kodu
-                phone = "90" + phone.lstrip("0")  # Başındaki 0'ı kaldır
-            slide.button_url = f"https://wa.me/{phone}"
-        else:
-            slide.button_url = form.button_url.data
-            
+        slide.button_url = _resolve_slide_button_url(form)
         slide.badge_text = form.badge_text.data
         slide.badge_color = form.badge_color.data
         slide.slide_type = form.slide_type.data
-        slide.order = form.order.data
+        slide.order = form.order.data or 0
         slide.is_active = form.is_active.data
-        
+
         db.session.commit()
         flash('Slayt başarıyla güncellendi!', 'success')
         return redirect(url_for('list_homepage_slides'))
-    
-    # Form ilk yüklendiğinde, eğer URL özel bir URL ise, custom seçeneğini seç
+
     elif request.method == 'GET':
-        # Buton URL'si bilinen bir seçenek değilse, custom olarak ayarla
         known_urls = [choice[0] for choice in form.button_url.choices]
-        if slide.button_url and slide.button_url not in known_urls:
-            form.button_url.data = 'custom'
-            form.custom_url.data = slide.button_url
-        
+        if slide.button_url:
+            if slide.button_url.startswith('tel:'):
+                form.button_url.data = 'tel'
+                form.phone_number.data = slide.button_url[4:]
+            elif slide.button_url.startswith('https://wa.me/'):
+                form.button_url.data = 'whatsapp'
+                form.phone_number.data = slide.button_url.replace('https://wa.me/', '', 1)
+            elif slide.button_url not in known_urls:
+                form.button_url.data = 'custom'
+                form.custom_url.data = slide.button_url
+
     return render_template('admin/edit_homepage_slide.html', form=form, slide=slide)
+
+
+@app.route(f'{app.config["ADMIN_URL_PREFIX"]}/homepage-slide/<int:slide_id>/toggle', methods=['POST'])
+@admin_required
+def toggle_homepage_slide(slide_id):
+    slide = HomepageSlide.query.get_or_404(slide_id)
+    slide.is_active = not bool(slide.is_active)
+    db.session.commit()
+    flash(f"Slayt {'aktif' if slide.is_active else 'pasif'} hale getirildi.", 'success')
+    return redirect(url_for('list_homepage_slides'))
 
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/homepage-slide/<int:slide_id>/delete', methods=['POST'])
 @admin_required
 def delete_homepage_slide(slide_id):
     slide = HomepageSlide.query.get_or_404(slide_id)
-    # Görsel dosyasını da silmek istersen:
     if slide.image_path:
         image_path = os.path.join(current_app.root_path, 'static', 'homepage_slides', slide.image_path)
         if os.path.exists(image_path):

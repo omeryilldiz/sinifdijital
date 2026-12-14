@@ -1,62 +1,104 @@
 {% extends "admin_layout.html" %}
-{% block content %}
-<div class="container mt-4">
-    <h2 class="mb-4">Yeni Slayt Ekle</h2>
-    <form method="POST" enctype="multipart/form-data">
-        {{ form.hidden_tag() }}
-        <div class="mb-3">
-            {{ form.title.label(class="form-label") }}
-            {{ form.title(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.description.label(class="form-label") }}
-            {{ form.description(class="form-control", rows="3") }}
-        </div>
-        <div class="mb-3">
-            {{ form.image.label(class="form-label") }}
-            {{ form.image(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.button_text.label(class="form-label") }}
-            {{ form.button_text(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.button_url.label(class="form-label") }}
-            {{ form.button_url(class="form-select") }}
-        </div>
 
-        <!-- Custom URL alanı - JavaScript ile göster/gizle -->
-        <div class="mb-3" id="custom_url_container" style="display: none;">
-            {{ form.custom_url.label(class="form-label") }}
-            {{ form.custom_url(class="form-control", placeholder="https://example.com") }}
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 920px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h4 fw-bold mb-1" style="color: #00457C;">Yeni Slayt Ekle</h2>
+            <p class="text-muted small mb-0">Ana sayfa üst alanında gösterilecek yeni bir slayt oluşturun.</p>
         </div>
-        <div class="mb-3" id="phone_number_container" style="display: none;">
-            {{ form.phone_number.label(class="form-label") }}
-            {{ form.phone_number(class="form-control", placeholder="05XX XXX XX XX") }}
+        <a href="{{ url_for('list_homepage_slides') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Listeye Dön
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form method="POST" enctype="multipart/form-data">
+                {{ form.hidden_tag() }}
+
+                <div class="mb-3">
+                    {{ form.title.label(class="form-label fw-semibold") }}
+                    {{ form.title(class="form-control" + (" is-invalid" if form.title.errors else ""), placeholder="Örn: LGS 2026 Ücretsiz Kampı Başladı") }}
+                    {% for err in form.title.errors %}
+                        <div class="invalid-feedback d-block">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.description.label(class="form-label fw-semibold") }}
+                    {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="3", placeholder="Kısa ve net bir açıklama yazın...") }}
+                    {% for err in form.description.errors %}
+                        <div class="invalid-feedback d-block">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.image.label(class="form-label fw-semibold") }}
+                    {{ form.image(class="form-control" + (" is-invalid" if form.image.errors else ""), accept=".jpg,.jpeg,.png,.webp") }}
+                    <div class="form-text">JPG, PNG veya WebP · Maks. 5 MB · Önerilen: 1200×800 px</div>
+                    {% for err in form.image.errors %}
+                        <div class="invalid-feedback d-block">{{ err }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        {{ form.button_text.label(class="form-label fw-semibold") }}
+                        {{ form.button_text(class="form-control", placeholder="Örn: Hemen Başla") }}
+                    </div>
+                    <div class="col-md-6">
+                        {{ form.button_url.label(class="form-label fw-semibold") }}
+                        {{ form.button_url(class="form-select") }}
+                    </div>
+                </div>
+
+                <div class="mb-3" id="custom_url_container" style="display: none;">
+                    {{ form.custom_url.label(class="form-label fw-semibold") }}
+                    {{ form.custom_url(class="form-control", placeholder="https://example.com veya /dersler") }}
+                </div>
+                <div class="mb-3" id="phone_number_container" style="display: none;">
+                    {{ form.phone_number.label(class="form-label fw-semibold") }}
+                    {{ form.phone_number(class="form-control", placeholder="05XX XXX XX XX") }}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        {{ form.badge_text.label(class="form-label fw-semibold") }}
+                        {{ form.badge_text(class="form-control", placeholder="Örn: YENİ") }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ form.badge_color.label(class="form-label fw-semibold") }}
+                        {{ form.badge_color(class="form-select") }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ form.slide_type.label(class="form-label fw-semibold") }}
+                        {{ form.slide_type(class="form-select") }}
+                    </div>
+                </div>
+
+                <div class="row g-3 align-items-center mb-4">
+                    <div class="col-md-4">
+                        {{ form.order.label(class="form-label fw-semibold") }}
+                        {{ form.order(class="form-control", placeholder="0") }}
+                    </div>
+                    <div class="col-md-8 pt-md-4">
+                        <div class="form-check">
+                            {{ form.is_active(class="form-check-input") }}
+                            {{ form.is_active.label(class="form-check-label fw-semibold") }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-check-lg me-1"></i> Kaydet
+                    </button>
+                    <a href="{{ url_for('list_homepage_slides') }}" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
         </div>
-        <div class="mb-3">
-            {{ form.badge_text.label(class="form-label") }}
-            {{ form.badge_text(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.badge_color.label(class="form-label") }}
-            {{ form.badge_color(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.slide_type.label(class="form-label") }}
-            {{ form.slide_type(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.order.label(class="form-label") }}
-            {{ form.order(class="form-control") }}
-        </div>
-        <div class="form-check mb-3">
-            {{ form.is_active(class="form-check-input") }}
-            {{ form.is_active.label(class="form-check-label") }}
-        </div>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-        <a href="{{ url_for('list_homepage_slides') }}" class="btn btn-secondary">Geri Dön</a>
-    </form>
+    </div>
 </div>
 
 <script>
@@ -64,16 +106,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const buttonUrlSelect = document.getElementById('button_url');
     const customUrlContainer = document.getElementById('custom_url_container');
     const phoneNumberContainer = document.getElementById('phone_number_container');
-    
+
     function toggleFields() {
         customUrlContainer.style.display = buttonUrlSelect.value === 'custom' ? 'block' : 'none';
         phoneNumberContainer.style.display = (buttonUrlSelect.value === 'tel' || buttonUrlSelect.value === 'whatsapp') ? 'block' : 'none';
     }
-    
-    // Sayfa ilk yüklendiğinde kontrol et
+
     toggleFields();
-    
-    // Select değiştiğinde kontrol et
     buttonUrlSelect.addEventListener('change', toggleFields);
 });
 </script>

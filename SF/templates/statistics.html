@@ -13,7 +13,7 @@
     <!-- Ana Metrikler -->
     <div class="row g-3 mb-4">
         <!-- Başarı Oranı -->
-        <div class="col-lg-3">
+        <div class="col-6 col-lg-3">
             <div class="card border-0 shadow-sm stat-card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -30,7 +30,7 @@
         </div>
 
         <!-- Günlük Puan -->
-        <div class="col-lg-3">
+        <div class="col-6 col-lg-3">
             <div class="card border-0 shadow-sm stat-card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -47,7 +47,7 @@
         </div>
 
         <!-- Haftalık Puan -->
-        <div class="col-lg-3">
+        <div class="col-6 col-lg-3">
             <div class="card border-0 shadow-sm stat-card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -64,7 +64,7 @@
         </div>
 
         <!-- Toplam Puan -->
-        <div class="col-lg-3">
+        <div class="col-6 col-lg-3">
             <div class="card border-0 shadow-sm stat-card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -284,11 +284,12 @@
 {% endblock %}
 
 {% block styles %}
+{{ super() }}
 <style>
 /* CSS Değişkenleri Ekleme */
 :root {
-    --primary-color: #2563eb;
-    --primary-dark: #1d4ed8;
+    --primary-color: #00457C;
+    --primary-dark: #00345E;
     --success-color: #10b981;
     --warning-color: #f59e0b;
     --danger-color: #ef4444;
@@ -477,14 +478,25 @@
 }
 
 @media (max-width: 576px) {
+    .stat-card .card-body {
+        padding: 0.85rem;
+    }
+
+    .stat-card h3 {
+        font-size: 1.25rem;
+    }
+
     .stat-card .d-flex {
         flex-direction: column;
         text-align: center;
     }
     
     .stat-icon {
-        margin-bottom: 1rem;
-        margin-right: 0;
+        width: 42px;
+        height: 42px;
+        padding: 0.5rem !important;
+        margin-bottom: 0.5rem;
+        margin-right: 0 !important;
     }
     
     .time-summary-card .display-6 {
@@ -516,24 +528,6 @@
     .activity-detail-card:hover,
     .mini-stat-card:hover {
         transform: none;
-    }
-}
-
-/* Dark Mode Desteği */
-@media (prefers-color-scheme: dark) {
-    :root {
-        --light-color: #1e293b;
-        --dark-color: #f8fafc;
-        --border-color: #334155;
-    }
-    
-    .stat-card,
-    .time-summary-card,
-    .activity-detail-card,
-    .mini-stat-card {
-        background-color: var(--light-color);
-        color: var(--dark-color);
-        border-color: var(--border-color);
     }
 }
 

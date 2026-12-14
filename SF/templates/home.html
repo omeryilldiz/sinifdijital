@@ -205,53 +205,196 @@
             padding: 1.5rem;
         }
     }
+
+    /* Hero Carousel (DESIGN.md / Bento Uyumlu) */
+    .sd-hero-section {
+        background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%);
+        border-bottom: 1px solid #E2E8F0;
+        padding: 3rem 0;
+        position: relative;
+    }
+
+    .sd-hero-title {
+        font-family: 'Montserrat', sans-serif;
+        font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+        font-weight: 800;
+        color: #00457C;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+    }
+
+    .sd-hero-desc {
+        color: #475569;
+        font-size: 1.05rem;
+        line-height: 1.65;
+    }
+
+    .sd-hero-cta {
+        background-color: #00457C;
+        border-color: #00457C;
+        color: #FFFFFF;
+        font-weight: 600;
+        padding: 0.72rem 1.65rem;
+        border-radius: 10px;
+        transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .sd-hero-cta:hover {
+        background-color: #00345E;
+        border-color: #00345E;
+        color: #FFFFFF;
+        transform: translateY(-1px);
+    }
+
+    .sd-hero-media {
+        display: inline-block;
+        max-width: 100%;
+        border-radius: 18px;
+        overflow: hidden;
+    }
+
+    .sd-hero-img {
+        display: block;
+        border-radius: 18px;
+        max-height: 360px;
+        width: auto;
+        max-width: 100%;
+        object-fit: cover;
+        box-shadow: 0 18px 40px -12px rgba(0, 69, 124, 0.2), 0 4px 12px rgba(15, 23, 42, 0.06);
+        transition: transform 0.3s ease;
+    }
+
+    .sd-hero-badge {
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        padding: 0.42rem 0.85rem;
+        border-radius: 999px;
+    }
+
+    .sd-carousel-btn {
+        width: 40px;
+        height: 40px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid #E2E8F0;
+        border-radius: 999px;
+        opacity: 0.9;
+        color: #00457C;
+        margin: 0 0.75rem;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+
+    .sd-carousel-btn:hover {
+        opacity: 1;
+        background: #FFFFFF;
+        color: #00457C;
+    }
+
+    #heroCarousel .carousel-indicators {
+        position: static;
+        margin-top: 1.5rem;
+        margin-bottom: 0;
+    }
+
+    #heroCarousel .carousel-indicators [data-bs-target] {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background-color: #CBD5E1;
+        border: 0;
+        opacity: 1;
+        transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    #heroCarousel .carousel-indicators .active {
+        width: 24px;
+        background-color: #00457C;
+    }
+
+    @media (max-width: 991.98px) {
+        .sd-hero-section {
+            padding: 2rem 0;
+        }
+        .sd-hero-img {
+            max-height: 220px;
+        }
+        .sd-carousel-btn {
+            display: none;
+        }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <!-- Hero Section Carousel -->
-<section class="hero-section py-5 bg-light">
+<section class="sd-hero-section">
     <div id="heroCarousel" class="carousel slide" data-bs-ride="carousel">
         <div class="carousel-inner">
-            {% for slide in slides %}
-            <div class="carousel-item {% if loop.first %}active{% endif %}">
-                <div class="container h-100">
-                    <div class="row align-items-center h-100">
-                        <div class="col-lg-6 mb-4 mb-lg-0">
-                            {% if slide.badge_text %}
-                            <span class="badge {{ slide.badge_color or 'bg-danger' }} mb-2 py-2 px-3">{{ slide.badge_text }}</span>
-                            {% endif %}
-                            {% if loop.first %}
-                            <h1 class="display-5 fw-bold text-primary mb-2">{{ slide.title | safe }}</h1>
-                            {% else %}
-                            <h2 class="display-5 fw-bold text-primary mb-2">{{ slide.title | safe }}</h2>
-                            {% endif %}
-                            <p class="lead mb-3">{{ slide.description }}</p>
-                            {% if slide.button_text %}
-                            <a href="{{ slide.button_url or '#' }}" class="btn btn-primary btn-lg px-4">{{ slide.button_text }}</a>
-                            {% endif %}
+            <!-- Sabit 1. Slayt (Ana Platform Tanıtımı) -->
+            <div class="carousel-item active">
+                <div class="container">
+                    <div class="row align-items-center g-4">
+                        <div class="col-lg-6">
+                            <span class="badge sd-hero-badge bg-primary mb-3">YENİ NESİL EĞİTİM</span>
+                            <h1 class="sd-hero-title mb-3">Türkiye'nin Yeni Nesil <span style="color: #00A5AD;">Ücretsiz</span> Eğitim Platformu</h1>
+                            <p class="sd-hero-desc mb-4">Ortaokul, lise, LGS, AYT ve TYT için en kapsamlı içerikler. Hem de tamamen ücretsiz!</p>
+                            <a href="{{ url_for('register') }}" class="btn sd-hero-cta">
+                                Hemen Başla <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                            </a>
                         </div>
-                        <div class="col-lg-6 text-center d-none d-lg-block">
-                            {% if slide.image_path %}
-                            <img src="{{ url_for('static', filename='homepage_slides/' ~ slide.image_path) }}" class="img-fluid rounded shadow-lg" alt="{{ slide.title }}" style="max-height: 45vh; object-fit: contain;" {% if loop.first %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
-                            {% endif %}
+                        <div class="col-lg-6 text-center">
+                            <div class="sd-hero-media">
+                                <img src="{{ url_for('static', filename='img/hero-image.webp') }}"
+                                     width="1200" height="801"
+                                     class="img-fluid sd-hero-img"
+                                     alt="Sınıf Dijital Eğitim Platformu"
+                                     fetchpriority="high">
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-            {% else %}
-            <!-- Hiç slayt yoksa varsayılan göster -->
-            <div class="carousel-item active">
-                <div class="container h-100">
-                    <div class="row align-items-center h-100">
-                        <div class="col-lg-6 mb-4 mb-lg-0">
-                            <span class="badge bg-danger mb-2 py-2 px-3">YENİ</span>
-                            <h1 class="display-5 fw-bold text-primary mb-2">Türkiye'nin Yeni Nesil <span class="text-danger">Ücretsiz</span> Eğitim Platformu</h1>
-                            <p class="lead mb-3">Ortaokul, lise, LGS, AYT ve TYT için en kapsamlı içerikler. Hem de tamamen ücretsiz!</p>
-                            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg px-4">Hemen Başla</a>
+
+            <!-- Admin Panelinden Eklenen Aktif Slaytlar (2., 3., ...) -->
+            {% for slide in slides %}
+            <div class="carousel-item">
+                <div class="container">
+                    <div class="row align-items-center g-4">
+                        <div class="col-lg-6">
+                            {% if slide.badge_text %}
+                            <span class="badge sd-hero-badge {{ slide.badge_color or 'bg-primary' }} mb-3">{{ slide.badge_text }}</span>
+                            {% elif slide.slide_type == 'reklam' %}
+                            <span class="badge sd-hero-badge bg-warning text-dark mb-3">Sponsorlu</span>
+                            {% endif %}
+
+                            <h2 class="sd-hero-title mb-3">{{ slide.title | safe }}</h2>
+
+                            {% if slide.description %}
+                            <p class="sd-hero-desc mb-4">{{ slide.description }}</p>
+                            {% endif %}
+
+                            {% if slide.button_text %}
+                                {% set target_url = slide.button_url or '#' %}
+                                {% set is_ext = target_url.startswith('http://') or target_url.startswith('https://') %}
+                                <a href="{{ target_url }}"
+                                   class="btn sd-hero-cta"
+                                   {% if slide.slide_type == 'reklam' and is_ext %}rel="sponsored noopener noreferrer" target="_blank"{% elif is_ext %}rel="noopener noreferrer" target="_blank"{% endif %}>
+                                    {{ slide.button_text }}
+                                    <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                                </a>
+                            {% endif %}
                         </div>
-                        <div class="col-lg-6 text-center d-none d-lg-block">
-                            <img src="{{ url_for('static', filename='img/hero-image.webp') }}" width="1200" height="801" class="img-fluid rounded shadow-lg" alt="Eğitim Platformu" style="max-height: 45vh; width: auto; object-fit: contain;" fetchpriority="high">
+                        <div class="col-lg-6 text-center">
+                            {% if slide.image_path %}
+                            <div class="sd-hero-media">
+                                <img src="{{ url_for('static', filename='homepage_slides/' ~ slide.image_path) }}"
+                                     class="img-fluid sd-hero-img"
+                                     alt="{{ slide.title | striptags }}"
+                                     loading="lazy" decoding="async">
+                            </div>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
@@ -259,15 +402,27 @@
             {% endfor %}
         </div>
 
-        <!-- Birden fazla slayt varsa kontroller göster -->
-        {% if slides|length > 1 %}
-        <button class="carousel-control-prev" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev">
-            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-            <span class="visually-hidden">Önceki</span>
+        <!-- En az 1 ek slayt varsa kontroller ve göstergeler -->
+        {% if slides|length > 0 %}
+        <div class="carousel-indicators">
+            <button type="button"
+                    data-bs-target="#heroCarousel"
+                    data-bs-slide-to="0"
+                    class="active"
+                    aria-current="true"
+                    aria-label="Slayt 1"></button>
+            {% for slide in slides %}
+            <button type="button"
+                    data-bs-target="#heroCarousel"
+                    data-bs-slide-to="{{ loop.index }}"
+                    aria-label="Slayt {{ loop.index + 1 }}"></button>
+            {% endfor %}
+        </div>
+        <button class="carousel-control-prev sd-carousel-btn" type="button" data-bs-target="#heroCarousel" data-bs-slide="prev" aria-label="Önceki slayt">
+            <i class="bi bi-chevron-left fs-5" aria-hidden="true"></i>
         </button>
-        <button class="carousel-control-next" type="button" data-bs-target="#heroCarousel" data-bs-slide="next">
-            <span class="carousel-control-next-icon" aria-hidden="true"></span>
-            <span class="visually-hidden">Sonraki</span>
+        <button class="carousel-control-next sd-carousel-btn" type="button" data-bs-target="#heroCarousel" data-bs-slide="next" aria-label="Sonraki slayt">
+            <i class="bi bi-chevron-right fs-5" aria-hidden="true"></i>
         </button>
         {% endif %}
     </div>

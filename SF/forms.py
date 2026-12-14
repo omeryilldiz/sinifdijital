@@ -1,4 +1,5 @@
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileAllowed
 from wtforms import StringField, PasswordField, SubmitField, BooleanField, TextAreaField, SelectField, FileField, IntegerField
 from wtforms.validators import DataRequired, Length, Email, EqualTo, ValidationError, Optional, URL
 from SF.models import User
@@ -522,7 +523,11 @@ class HomepageSlideForm(FlaskForm):
         DataRequired(message='Başlık gereklidir')
     ])
     description = TextAreaField('Açıklama', validators=[Optional()])
-    image = FileField('Görsel', validators=[Optional()])
+    image = FileField('Görsel', validators=[
+        Optional(),
+        FileAllowed(['jpg', 'jpeg', 'png', 'webp'], 'Sadece JPG, PNG veya WebP görsel yükleyebilirsiniz.')
+    ])
+    remove_image = BooleanField('Mevcut görseli kaldır', default=False)
     button_text = StringField('Buton Metni', validators=[Optional()])
     button_url = SelectField('Buton Linki', choices=[
         ('', 'Seçiniz'),
@@ -537,7 +542,11 @@ class HomepageSlideForm(FlaskForm):
     phone_number = StringField('Telefon Numarası', validators=[Optional()])
     badge_text = StringField('Rozet Metni', validators=[Optional()])
     badge_color = SelectField('Rozet Rengi', choices=[
-        ('bg-danger', 'Kırmızı'), ('bg-warning', 'Sarı'), ('bg-primary', 'Mavi'), ('bg-success', 'Yeşil')
+        ('bg-primary', 'Lacivert (Kurumsal)'),
+        ('bg-info', 'Turkuaz'),
+        ('bg-danger', 'Kırmızı'),
+        ('bg-warning', 'Sarı'),
+        ('bg-success', 'Yeşil')
     ], validators=[Optional()])
     slide_type = SelectField('Slayt Tipi', choices=[
         ('normal', 'Normal'), ('reklam', 'Reklam')

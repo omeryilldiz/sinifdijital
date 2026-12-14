@@ -18,7 +18,7 @@
     .sd-card {
         background: #FFFFFF;
         border: 1px solid var(--sd-border);
-        border-radius: 12px;
+        border-radius: 14px;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
 
@@ -36,11 +36,10 @@
     }
 
     .sd-welcome-card {
-        background: #FFFFFF;
-        border: 1px solid var(--sd-border);
-        border-left: 4px solid var(--sd-navy);
-        border-radius: 12px;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
+        border: 1px solid #DBEAFE;
+        border-radius: 14px;
+        box-shadow: 0 2px 8px rgba(0, 69, 124, 0.05);
     }
 
     .sd-btn-navy {
@@ -82,25 +81,47 @@
         color: #FFFFFF;
     }
 
-    /* 4-lü İvme & Süreklilik KPI Şeridi */
+    /* 4-lü İvme & Süreklilik KPI Şeridi (Bento Pastel Vurgular) */
     .sd-kpi-card {
         background: #FFFFFF;
         border: 1px solid var(--sd-border);
-        border-radius: 12px;
-        padding: 1.1rem 1.2rem;
+        border-radius: 14px;
+        padding: 1.15rem 1.25rem;
         height: 100%;
-        transition: border-color 0.2s ease, transform 0.2s ease;
+        transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
     }
 
     .sd-kpi-card:hover {
-        border-color: var(--sd-teal);
-        transform: translateY(-1px);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    .sd-kpi--amber {
+        background: linear-gradient(145deg, #FFFBEB 0%, #FEF3C7 100%);
+        border-color: #FDE68A;
+    }
+
+    .sd-kpi--teal {
+        background: linear-gradient(145deg, #ECFEFF 0%, #CCFBF1 100%);
+        border-color: #99F6E4;
+    }
+
+    .sd-kpi--emerald {
+        background: linear-gradient(145deg, #ECFDF5 0%, #D1FAE5 100%);
+        border-color: #A7F3D0;
+    }
+
+    .sd-kpi--blue {
+        background: linear-gradient(145deg, #EFF6FF 0%, #DBEAFE 100%);
+        border-color: #BFDBFE;
     }
 
     .sd-kpi-icon {
         width: 40px;
         height: 40px;
         border-radius: 10px;
+        background: #FFFFFF;
+        border: 1px solid rgba(15, 23, 42, 0.06);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -108,15 +129,10 @@
         flex-shrink: 0;
     }
 
-    .sd-kpi-icon-navy {
-        background-color: var(--sd-navy-soft);
-        color: var(--sd-navy);
-    }
-
-    .sd-kpi-icon-teal {
-        background-color: var(--sd-teal-soft);
-        color: var(--sd-teal);
-    }
+    .sd-kpi-icon-amber { color: #B45309; }
+    .sd-kpi-icon-teal { color: #0F766E; }
+    .sd-kpi-icon-emerald { color: #047857; }
+    .sd-kpi-icon-navy { color: var(--sd-navy); }
 
     .sd-kpi-label {
         font-size: 0.78rem;
@@ -244,6 +260,29 @@
         border-radius: 999px !important;
         min-width: 5px !important;
     }
+
+    @media (max-width: 575.98px) {
+        .sd-kpi-card {
+            padding: 0.85rem 0.9rem;
+        }
+        .sd-kpi-value {
+            font-size: 1.2rem;
+        }
+        .sd-kpi-label {
+            font-size: 0.7rem;
+        }
+        .sd-kpi-icon {
+            width: 32px;
+            height: 32px;
+            font-size: 0.95rem;
+        }
+        .sd-weak-actions {
+            width: 100%;
+        }
+        .sd-weak-actions .btn {
+            flex: 1;
+        }
+    }
 </style>
 {% endblock %}
 
@@ -302,11 +341,11 @@
     <!-- 4-Kart İvme & Süreklilik KPI Şeridi -->
     <div class="row g-3 mb-4">
         <!-- 1. Çalışma Serisi -->
-        <div class="col-6 col-xl-3">
-            <div class="sd-kpi-card">
+        <div class="col-6 col-xxl-3">
+            <div class="sd-kpi-card sd-kpi--amber">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="sd-kpi-label">Çalışma Serisi</span>
-                    <div class="sd-kpi-icon sd-kpi-icon-navy">
+                    <span class="sd-kpi-label" style="color: #92400E;">Çalışma Serisi</span>
+                    <div class="sd-kpi-icon sd-kpi-icon-amber">
                         <i class="bi bi-fire"></i>
                     </div>
                 </div>
@@ -316,10 +355,10 @@
         </div>
 
         <!-- 2. Günlük Soru Hedefi -->
-        <div class="col-6 col-xl-3">
-            <div class="sd-kpi-card">
+        <div class="col-6 col-xxl-3">
+            <div class="sd-kpi-card sd-kpi--teal">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="sd-kpi-label">Günlük Hedef</span>
+                    <span class="sd-kpi-label" style="color: #0F766E;">Günlük Hedef</span>
                     <div class="sd-kpi-icon sd-kpi-icon-teal">
                         <i class="bi bi-bullseye"></i>
                     </div>
@@ -329,7 +368,7 @@
                         {{ daily_stats.unique_questions|default(0) }}
                         <span class="fs-6 fw-normal" style="color: var(--sd-muted);">/ {{ momentum.daily_goal|default(20) }} Soru</span>
                     </div>
-                    <span class="small fw-semibold" style="color: var(--sd-teal);">%{{ momentum.daily_goal_percent|default(0) }}</span>
+                    <span class="small fw-semibold" style="color: #0F766E;">%{{ momentum.daily_goal_percent|default(0) }}</span>
                 </div>
                 <div class="sd-goal-progress mt-2">
                     <div class="sd-goal-progress-bar h-100"
@@ -343,11 +382,11 @@
         </div>
 
         <!-- 3. Haftalık İvme -->
-        <div class="col-6 col-xl-3">
-            <div class="sd-kpi-card">
+        <div class="col-6 col-xxl-3">
+            <div class="sd-kpi-card sd-kpi--emerald">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="sd-kpi-label">Haftalık İvme</span>
-                    <div class="sd-kpi-icon sd-kpi-icon-teal">
+                    <span class="sd-kpi-label" style="color: #065F46;">Haftalık İvme</span>
+                    <div class="sd-kpi-icon sd-kpi-icon-emerald">
                         <i class="bi bi-graph-up-arrow"></i>
                     </div>
                 </div>
@@ -360,10 +399,10 @@
         </div>
 
         <!-- 4. Genel Başarı -->
-        <div class="col-6 col-xl-3">
-            <div class="sd-kpi-card">
+        <div class="col-6 col-xxl-3">
+            <div class="sd-kpi-card sd-kpi--blue">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="sd-kpi-label">Genel Başarı</span>
+                    <span class="sd-kpi-label" style="color: #00457C;">Genel Başarı</span>
                     <div class="sd-kpi-icon sd-kpi-icon-navy">
                         <i class="bi bi-award"></i>
                     </div>
@@ -380,7 +419,7 @@
         <!-- Öncelikli Tekrar — Zayıf Konular (Next Best Action) -->
         <div class="col-lg-6">
             <div class="card sd-card h-100">
-                <div class="card-header sd-card-header d-flex justify-content-between align-items-center">
+                <div class="card-header sd-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="sd-card-title">
                         <i class="bi bi-compass me-2" style="color: var(--sd-teal);"></i>
                         Öncelikli Tekrar — Zayıf Konular
@@ -406,7 +445,7 @@
                                         {{ wt.ders_adi }} · {{ wt.total_questions }} soru çözüldü
                                     </small>
                                 </div>
-                                <div class="d-flex gap-2 flex-shrink-0">
+                                <div class="d-flex gap-2 flex-shrink-0 sd-weak-actions">
                                     <a href="{{ url_for('ders', sinif_slug=wt.sinif_slug, ders_slug=wt.ders_slug) }}"
                                        class="btn sd-btn-outline-navy btn-sm">
                                         <i class="bi bi-book me-1"></i> Konuya Git
@@ -453,7 +492,7 @@
                 </div>
                 <div class="card-body">
                     <div class="row g-2 mb-3">
-                        <div class="col-4">
+                        <div class="col-6 col-sm-4">
                             <div class="sd-metric-box">
                                 <div class="small" style="color: var(--sd-muted);">Çözülen Soru</div>
                                 <div class="fs-4 fw-bold" style="color: var(--sd-navy);">
@@ -464,7 +503,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-4">
+                        <div class="col-6 col-sm-4">
                             <div class="sd-metric-box">
                                 <div class="small" style="color: var(--sd-muted);">Başarı</div>
                                 <div class="fs-4 fw-bold" style="color: var(--sd-teal);">
@@ -473,7 +512,7 @@
                                 <div class="small" style="color: var(--sd-muted); font-size: 0.75rem;">Günlük oran</div>
                             </div>
                         </div>
-                        <div class="col-4">
+                        <div class="col-12 col-sm-4">
                             <div class="sd-metric-box" style="border-color: rgba(0, 165, 173, 0.35);">
                                 <div class="small" style="color: var(--sd-muted);">Bugünkü Net</div>
                                 <div class="fs-4 fw-bold" style="color: var(--sd-text);">
