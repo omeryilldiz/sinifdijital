@@ -3835,16 +3835,19 @@ def dashboard():
                 today_wrong_questions=[],
                 daily_stats={},
                 course_progress=[],
+                momentum={},
+                weak_topics=[],
                 is_admin=True
             )
 
         today = datetime.utcnow().date()
         stats_service = StatisticsService(current_user.id)
+        student_stats = StudentStatisticsService(current_user.id)
         siniflar = Sinif.query.all()
 
-        # Kullanıcının sınıfı
-        sinif = None
-        if current_user.class_no:
+        # Kullanıcının sınıfı (StudentStatisticsService eşleştirmesi + fallback)
+        sinif = student_stats._find_matching_sinif_cached()
+        if not sinif and current_user.class_no:
             sinif = Sinif.query.filter_by(sinif=current_user.class_no).first()
 
         dersler = Ders.query.filter_by(sinif_id=sinif.id).all() if sinif else []
@@ -3918,14 +3921,94 @@ def dashboard():
             UserProgress.soru_id.isnot(None)
         ).scalar() or 0
 
+        # Bugünkü Net hesabı (Ortaokul/LGS: 3Y=1D, Lise/YKS: 4Y=1D)
+        class_str = str(current_user.class_no or '').strip().upper()
+        if class_str in ('5', '6', '7', '8', 'LGS') or 'LGS' in class_str or class_str.startswith(('5.', '6.', '7.', '8.')):
+            net_penalty = 3.0
+            net_rule = 'LGS (3Y = 1D)'
+        else:
+            net_penalty = 4.0
+            net_rule = 'YKS (4Y = 1D)'
+        today_net = round(total_dogru - (total_yanlis / net_penalty), 2) if (total_dogru or total_yanlis) else 0
+
         daily_stats = {
             'total_questions': total_questions,      # Toplam çözüm denemesi (tekrar dahil)
             'unique_questions': unique_questions_solved,  # Benzersiz soru sayısı
             'total_correct': total_dogru,
             'total_wrong': total_yanlis,
             'total_empty': total_bos,
-            'success_rate': int((total_dogru / total_questions * 100) if total_questions else 0)
+            'success_rate': int((total_dogru / total_questions * 100) if total_questions else 0),
+            'net': today_net,
+            'net_rule': net_rule
         }
+
+        # İvme & Süreklilik (Momentum) özeti
+        daily_goal = 20
+        try:
+            ach = student_stats.get_achievement_summary() or {}
+        except Exception as e:
+            app.logger.error(f"Dashboard momentum summary error: {str(e)}")
+            ach = {}
+        momentum = {
+            'streak': ach.get('streak', 0),
+            'weekly_increase': ach.get('weekly_increase', 0),
+            'overall_success_rate': ach.get('overall_success_rate', 0),
+            'total_questions': ach.get('total_questions', 0),
+            'total_points': ach.get('total_points', 0),
+            'daily_goal': daily_goal,
+            'daily_goal_percent': min(100, int((unique_questions_solved / daily_goal) * 100)) if daily_goal else 0,
+        }
+
+        # Öncelikli Tekrar — Zayıf Konular (en az 3 soru çözülmüş ve başarı < %70 olan ilk 3 ünite)
+        weak_topics = []
+        try:
+            topic_rows = (
+                db.session.query(
+                    Unite.id.label('unite_id'),
+                    Unite.unite.label('unite_adi'),
+                    Ders.ders_adi.label('ders_adi'),
+                    Ders.slug.label('ders_slug'),
+                    Sinif.slug.label('sinif_slug'),
+                    func.sum(UserProgress.dogru_sayisi).label('dogru'),
+                    func.sum(UserProgress.yanlis_sayisi).label('yanlis'),
+                    func.sum(UserProgress.bos_sayisi).label('bos')
+                )
+                .join(Soru, UserProgress.soru_id == Soru.id)
+                .join(Icerik, Soru.icerik_id == Icerik.id)
+                .join(Unite, Icerik.unite_id == Unite.id)
+                .join(Ders, Unite.ders_id == Ders.id)
+                .join(Sinif, Ders.sinif_id == Sinif.id)
+                .filter(
+                    UserProgress.user_id == current_user.id,
+                    UserProgress.activity_type == ActivityType.QUESTION_SOLVING,
+                    UserProgress.soru_id.isnot(None)
+                )
+                .group_by(Unite.id, Unite.unite, Ders.ders_adi, Ders.slug, Sinif.slug)
+                .all()
+            )
+            candidates = []
+            for r in topic_rows:
+                d = int(r.dogru or 0)
+                y = int(r.yanlis or 0)
+                b = int(r.bos or 0)
+                total_q = d + y + b
+                if total_q >= 3:
+                    rate = int(round((d / total_q) * 100))
+                    if rate < 70:
+                        candidates.append({
+                            'unite_id': r.unite_id,
+                            'unite_adi': r.unite_adi,
+                            'ders_adi': r.ders_adi,
+                            'ders_slug': r.ders_slug,
+                            'sinif_slug': r.sinif_slug,
+                            'total_questions': total_q,
+                            'success_rate': rate,
+                        })
+            candidates.sort(key=lambda x: (x['success_rate'], -x['total_questions']))
+            weak_topics = candidates[:3]
+        except Exception as e:
+            app.logger.error(f"Dashboard weak_topics query error: {str(e)}")
+            weak_topics = []
 
         # ✅ Son 5 içerik aktivitesi
         recent_contents = db.session.query(UserProgress).options(
@@ -3988,6 +4071,8 @@ def dashboard():
             'today_wrong_questions': today_wrong_questions,
             'daily_stats': daily_stats,  # ✅ Genişletilmiş istatistikler
             'course_progress': course_progress,  # ✅ Optimize edilmiş ders verileri
+            'momentum': momentum,
+            'weak_topics': weak_topics,
             'is_admin': False
         }
 
