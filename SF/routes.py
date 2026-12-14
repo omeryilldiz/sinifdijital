@@ -3351,117 +3351,232 @@ def complete_profile():
 @login_required
 def profile():
     form = ProfileUpdateForm()
-    
-    current_school = School.query.get(current_user.school_id) if current_user.school_id else None
 
-    # Form seçeneklerini Türkçe sıralı yükle (İlkokul gizli; mevcut okul İlkokul ise koru)
-    form.province.choices = [(p.id, p.name) for p in _get_sorted_provinces()]
-    if current_school and current_school.school_type and current_school.school_type.name == 'İlkokul':
-        st_list = SchoolType.query.order_by(SchoolType.name).all()
-    else:
-        st_list = SchoolType.query.filter(SchoolType.name != 'İlkokul').order_by(SchoolType.name).all()
-    form.school_type.choices = [(st.id, st.name) for st in st_list]
+    current_school = School.query.get(current_user.school_id) if current_user.school_id else None
+    special_provinces = {}
+    school_type_map = {}
+
+    provinces = _get_sorted_provinces()
+    form.province.choices = [(0, 'İl Seçiniz')] + [(p.id, p.name) for p in provinces]
+    for p in provinces:
+        pname = (p.name or '').strip()
+        if p.code == 82 or pname == 'Açıköğretim':
+            special_provinces['acikogretim'] = p.id
+        elif p.code == 83 or pname == 'Yurtdışı':
+            special_provinces['yurtdisi'] = p.id
+
+    st_list = SchoolType.query.filter(SchoolType.name != 'İlkokul').order_by(SchoolType.name).all()
+    form.school_type.choices = [(0, 'Okul Türü Seçiniz')] + [(st.id, st.name) for st in st_list]
+    for st in st_list:
+        st_lower = _tr_lower(st.name)
+        if st_lower == 'ortaokul':
+            school_type_map['ortaokul'] = st.id
+        elif st_lower == 'lise':
+            school_type_map['lise'] = st.id
+
+    no_school = (
+        request.form.get('no_school') == '1'
+        if request.method == 'POST'
+        else (current_user.school_id is None and current_user.class_no != 'Mezun')
+    )
+    resolved_school_type = None
 
     if request.method == 'POST':
-        # Province seçiliyse district'leri güncelle
-        if form.province.data:
-            districts = District.query.filter_by(province_id=form.province.data).all()
-            districts.sort(key=lambda d: _turkish_sort_key(d.name))
-            form.district.choices = [(d.id, d.name) for d in districts]
-        else:
-            form.district.choices = [(0, 'Önce il seçin')]
+        province_id = SecurityService.sanitize_input(str(form.province.data), 10) if form.province.data else None
+        district_id = SecurityService.sanitize_input(str(form.district.data), 10) if form.district.data else None
+        school_type_id = SecurityService.sanitize_input(str(form.school_type.data), 10) if form.school_type.data else None
+        resolved_school_type = _resolve_school_type_for_class(form.class_no.data)
 
-        # District ve school_type seçiliyse okulları güncelle
-        if form.district.data and form.school_type.data:
+        if province_id and province_id.isdigit() and int(province_id) > 0:
+            districts = District.query.filter_by(province_id=int(province_id)).all()
+            districts.sort(key=lambda d: _turkish_sort_key(d.name))
+            form.district.choices = [(0, 'İlçe Seçiniz')] + [(d.id, d.name) for d in districts]
+        else:
+            form.district.choices = [(0, 'İlçe Seçiniz')]
+
+        target_school_type_id = (
+            resolved_school_type.id if resolved_school_type
+            else (int(school_type_id) if school_type_id and school_type_id.isdigit() and int(school_type_id) > 0 else None)
+        )
+
+        if district_id and district_id.isdigit() and int(district_id) > 0 and target_school_type_id:
             schools = School.query.filter_by(
-                district_id=form.district.data,
-                school_type_id=form.school_type.data
+                district_id=int(district_id),
+                school_type_id=target_school_type_id
             ).all()
             schools.sort(key=lambda s: _turkish_sort_key(s.name))
-            form.school.choices = [(s.id, s.name) for s in schools]
+            form.school.choices = [(0, 'Okul Seçiniz')] + [(s.id, s.name) for s in schools]
+        elif district_id and district_id.isdigit() and int(district_id) > 0:
+            schools = School.query.filter_by(district_id=int(district_id)).all()
+            schools.sort(key=lambda s: _turkish_sort_key(s.name))
+            form.school.choices = [(0, 'Okul Seçiniz')] + [(s.id, s.name) for s in schools]
         else:
-            form.school.choices = [(0, 'Önce ilçe ve okul türü seçin')]
+            form.school.choices = [(0, 'Okul Seçiniz')]
 
     elif current_school:
-        # İlçe seçeneklerini yükle
         districts = District.query.filter_by(province_id=current_school.district.province_id).all()
         districts.sort(key=lambda d: _turkish_sort_key(d.name))
-        form.district.choices = [(d.id, d.name) for d in districts]
-        # Okul seçeneklerini yükle
+        form.district.choices = [(0, 'İlçe Seçiniz')] + [(d.id, d.name) for d in districts]
+        target_st_id = (
+            _resolve_school_type_for_class(current_user.class_no).id
+            if _resolve_school_type_for_class(current_user.class_no)
+            else current_school.school_type_id
+        )
         schools = School.query.filter_by(
             district_id=current_school.district_id,
-            school_type_id=current_school.school_type_id
+            school_type_id=target_st_id
         ).all()
         schools.sort(key=lambda s: _turkish_sort_key(s.name))
-        form.school.choices = [(s.id, s.name) for s in schools]
+        form.school.choices = [(0, 'Okul Seçiniz')] + [(s.id, s.name) for s in schools]
     else:
-        form.district.choices = [(0, 'Önce il seçin')]
-        form.school.choices = [(0, 'Önce ilçe ve okul türü seçin')]
+        form.district.choices = [(0, 'İlçe Seçiniz')]
+        form.school.choices = [(0, 'Okul Seçiniz')]
 
     if form.validate_on_submit():
         try:
-            current_user.first_name = form.first_name.data
-            current_user.last_name = form.last_name.data
-            # Email değiştiyse doğrulamayı sıfırla
-            new_email = form.email.data
-            if new_email != current_user.email:
-                current_user.email = new_email
-                current_user.email_verified = False
-            current_user.phone = form.phone.data
-            current_user.school_id = form.school.data
-            current_user.class_no = form.class_no.data
-            current_user.class_name = form.class_name.data
-            
-            if not current_user.profile_completed:
-                current_user.profile_completed = True
-                current_user.profile_completed_date = datetime.utcnow()
-            
-            db.session.commit()
-            
-            # Sınıf eşleşme ve ilerleme önbelleğini temizle
-            try:
-                cache.delete(f"sinif_match_{current_user.id}")
-                invalidate_user_progress_cache(current_user.id)
-            except Exception:
-                pass
-            flash('Profiliniz başarıyla güncellendi!', 'success')
-            return redirect(url_for('dashboard'))
-            
+            first_name = SecurityService.sanitize_input(form.first_name.data, 50)
+            last_name = SecurityService.sanitize_input(form.last_name.data, 50)
+            new_email = SecurityService.sanitize_input((form.email.data or '').lower().strip(), 100)
+            phone = SecurityService.sanitize_input(form.phone.data, 15) if form.phone.data else None
+            class_no = SecurityService.sanitize_input(form.class_no.data, 10) if form.class_no.data else None
+            class_name = SecurityService.sanitize_input(form.class_name.data, 10) if form.class_name.data else None
+            school_id = form.school.data or 0
+            province_val = form.province.data or 0
+            district_val = form.district.data or 0
+            is_mezun = (class_no == 'Mezun')
+            validation_error = None
+
+            name_pattern = r'^[a-zA-ZçğıöşüÇĞIİÖŞÜ\s]+$'
+            allowed_classes = ['5', '6', '7', '8', '9', '10', '11', '12', 'Mezun']
+
+            if not first_name or not last_name:
+                validation_error = 'Ad ve soyad alanları zorunludur.'
+            elif len(first_name) < 2 or len(first_name) > 50:
+                validation_error = 'Ad 2-50 karakter arasında olmalıdır.'
+            elif len(last_name) < 2 or len(last_name) > 50:
+                validation_error = 'Soyad 2-50 karakter arasında olmalıdır.'
+            elif not re.match(name_pattern, first_name):
+                validation_error = 'Ad sadece harf ve boşluk içerebilir.'
+            elif not re.match(name_pattern, last_name):
+                validation_error = 'Soyad sadece harf ve boşluk içerebilir.'
+            elif not new_email:
+                validation_error = 'E-posta adresi zorunludur.'
+            elif new_email != current_user.email and User.query.filter(
+                User.email == new_email, User.id != current_user.id
+            ).first():
+                validation_error = 'Bu e-posta adresi başka bir hesap tarafından kullanılıyor.'
+            elif not class_no or class_no not in allowed_classes:
+                validation_error = 'Lütfen geçerli bir sınıf seçiniz.'
+            elif class_name and not is_mezun and (len(class_name) < 1 or len(class_name) > 10):
+                validation_error = 'Sınıf şubesi 1-10 karakter arasında olmalıdır.'
+
+            if not validation_error:
+                if is_mezun:
+                    school_id = None
+                    class_name = None
+                elif no_school:
+                    school_id = None
+                else:
+                    if not school_id or school_id <= 0:
+                        validation_error = 'Lütfen bir okul seçiniz veya "Okulum listede yok" seçeneğini işaretleyiniz.'
+                    else:
+                        school_check = School.query.get(school_id)
+                        if not school_check:
+                            validation_error = 'Seçilen okul bulunamadı.'
+                        elif resolved_school_type and school_check.school_type_id != resolved_school_type.id:
+                            validation_error = 'Seçilen okul, seçtiğin sınıf düzeyiyle (Ortaokul/Lise) uyuşmuyor.'
+                        elif district_val <= 0 or school_check.district_id != district_val:
+                            validation_error = 'Seçilen okul, seçtiğin ilçeye ait değil.'
+                        elif province_val <= 0 or school_check.district.province_id != province_val:
+                            validation_error = 'Seçilen okul, seçtiğin ile ait değil.'
+
+            if validation_error:
+                flash(validation_error, 'warning')
+            else:
+                email_changed = (new_email != current_user.email)
+                current_user.first_name = _tr_title(first_name)
+                current_user.last_name = _tr_title(last_name)
+                if email_changed:
+                    current_user.email = new_email
+                    current_user.email_verified = False
+                current_user.phone = phone
+                current_user.school_id = school_id
+                current_user.class_no = class_no
+                current_user.class_name = class_name.upper() if class_name else None
+
+                if not current_user.profile_completed:
+                    current_user.profile_completed = True
+                    current_user.profile_completed_date = datetime.utcnow()
+
+                db.session.commit()
+
+                try:
+                    cache.delete(f"sinif_match_{current_user.id}")
+                    invalidate_user_progress_cache(current_user.id)
+                except Exception:
+                    pass
+
+                if email_changed:
+                    try:
+                        send_verification_email(current_user)
+                        flash('Profilin güncellendi! Yeni e-posta adresine doğrulama bağlantısı gönderildi.', 'info')
+                    except Exception:
+                        flash('Profilin güncellendi! E-posta değiştiği için yeni adresini doğrulamayı unutma.', 'warning')
+                else:
+                    flash('Profilin başarıyla güncellendi!', 'success')
+                return redirect(url_for('dashboard'))
+
         except Exception as e:
             db.session.rollback()
             app.logger.error(f"Profil güncelleme hatası: {str(e)}")
             flash('Profil güncellenirken bir hata oluştu!', 'danger')
-            
+
+    elif request.method == 'POST':
+        for field, errors in form.errors.items():
+            field_obj = getattr(form, field, None)
+            label = field_obj.label.text if field_obj else field
+            for error in errors:
+                flash(f'{label}: {error}', 'danger')
+
     elif request.method == 'GET':
-        # Form alanlarını doldur
         form.first_name.data = current_user.first_name
         form.last_name.data = current_user.last_name
         form.email.data = current_user.email
         form.phone.data = current_user.phone
-        
+
         if current_school:
             form.province.data = current_school.district.province_id
             form.district.data = current_school.district_id
             form.school_type.data = current_school.school_type_id
             form.school.data = current_user.school_id
-            
+        else:
+            form.province.data = 0
+            form.district.data = 0
+            form.school_type.data = 0
+            form.school.data = 0
+
         form.class_no.data = current_user.class_no
         form.class_name.data = current_user.class_name
-        
+
     # Leaderboard verilerini hesapla
     leaderboard_service = LeaderboardService()
     leaderboard = leaderboard_service.get_student_leaderboard_data(current_user.id)
     if not leaderboard or not isinstance(leaderboard, dict):
-        leaderboard = {'general': {'my_rank': None, 'my_points': 0, 'top_students': []}}
+        leaderboard = {}
     if not leaderboard.get('general'):
         leaderboard['general'] = {'my_rank': None, 'my_points': 0, 'top_students': []}
-    if not leaderboard['weekly'].get('general') or not isinstance(leaderboard['weekly'].get('general'), dict):
+    if not isinstance(leaderboard.get('weekly'), dict):
+        leaderboard['weekly'] = {}
+    if not isinstance(leaderboard['weekly'].get('general'), dict):
         leaderboard['weekly']['general'] = {'my_rank': '?'}
-        
-    return render_template('profile.html', 
-                         title='Profil', 
+
+    return render_template('profile.html',
+                         title='Profil',
                          form=form,
-                         leaderboard=leaderboard)
+                         leaderboard=leaderboard,
+                         school_type_map=school_type_map,
+                         special_provinces=special_provinces,
+                         no_school=no_school)
     
     
     
