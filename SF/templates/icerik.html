@@ -315,40 +315,44 @@
 
       <!-- Ders Notları (PDF) -->
       {% if ders_notlari %}
-      <div class="pdf-section mt-4" id="dokumanlar-bolumu">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-          <h4 class="pdf-section-title mb-0">
-            <i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i>İndirilebilir Ders Notları & Özetler
+      <section class="pdf-section mt-4" id="dokumanlar-bolumu" aria-labelledby="pdf-section-heading">
+        <div class="pdf-section-header">
+          <h4 class="pdf-section-title" id="pdf-section-heading">
+            <i class="bi bi-file-earmark-pdf-fill text-danger me-2" aria-hidden="true"></i>İndirilebilir Ders Notları &amp; Özetler
           </h4>
-          <span class="badge bg-white text-secondary border px-2 py-1">
+          <span class="pdf-count-badge">
             {{ ders_notlari|length }} Dosya
           </span>
         </div>
-        <div class="pdf-grid">
+        <div class="pdf-list" role="list">
           {% for ders_notu in ders_notlari %}
-          <a href="{{ url_for('static', filename='pdf_uploads/' ~ ders_notu.dosya_adi) }}" target="_blank"
-             class="pdf-item text-decoration-none">
+          <a href="{{ url_for('static', filename='pdf_uploads/' ~ ders_notu.dosya_adi) }}"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="pdf-item text-decoration-none"
+             role="listitem">
             <div class="pdf-item-inner">
-              <div class="pdf-icon-box">
+              <div class="pdf-icon-box" aria-hidden="true">
                 <i class="bi bi-file-earmark-pdf-fill"></i>
               </div>
               <div class="pdf-info">
                 <div class="pdf-title">{{ ders_notu.baslik }}</div>
                 <div class="pdf-meta">
-                  <span><i class="bi bi-calendar3 me-1"></i>{{ ders_notu.eklenme_tarihi.strftime('%d.%m.%Y') }}</span>
-                  <span class="ms-2 badge bg-light text-primary border">PDF</span>
+                  <span><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ ders_notu.eklenme_tarihi.strftime('%d.%m.%Y') }}</span>
+                  <span class="pdf-type-tag">PDF</span>
                 </div>
               </div>
               <div class="pdf-action">
-                <span class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                  <i class="bi bi-download me-1"></i>Görüntüle
+                <span class="pdf-action-btn">
+                  <i class="bi bi-download" aria-hidden="true"></i>
+                  <span>Görüntüle</span>
                 </span>
               </div>
             </div>
           </a>
           {% endfor %}
         </div>
-      </div>
+      </section>
       {% endif %}
 
       <!-- Pagination Alt -->
@@ -2289,67 +2293,88 @@ html {
   transform: translate(-50%, 0);
 }
 
-/* ========== PDF DERS NOTLARI BÖLÜMÜ ========== */
+/* ========== PDF DERS NOTLARI BÖLÜMÜ (Editoryal Liste) ========== */
 .pdf-section {
-  margin: 2.5rem 0;
-  padding: 1.5rem;
-  background: #f8fafc;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
-  border-top: 4px solid #ef4444;
-  box-shadow: 0 4px 15px rgba(0, 69, 124, 0.04);
+  margin: 2.25rem 0;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.pdf-section-header {
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+  padding: 1rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .pdf-section-title {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: #1e293b;
+  color: #00457C;
+  margin: 0;
   display: flex;
   align-items: center;
 }
 
-.pdf-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 14px;
+.pdf-count-badge {
+  background: #EFF6FF;
+  color: #00457C;
+  border: 1px solid #BFDBFE;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.pdf-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .pdf-item {
   display: block;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 12px 16px;
-  transition: all 0.25s ease;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  padding: 0.95rem 1.25rem;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+  border-left: 3px solid transparent;
+  transition: background-color 0.18s ease, border-left-color 0.18s ease;
+}
+
+.pdf-item:last-child {
+  border-bottom: 0;
 }
 
 .pdf-item:hover {
-  background: #ffffff;
-  border-color: var(--accent-color);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 69, 124, 0.1);
+  background: #F8FAFC;
+  border-left-color: #00A5AD;
 }
 
 .pdf-item-inner {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 .pdf-icon-box {
-  width: 44px;
-  height: 44px;
-  background: #fef2f2;
-  color: #dc2626;
+  width: 40px;
+  height: 40px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #DC2626;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  font-size: 1.2rem;
   flex-shrink: 0;
 }
 
@@ -2360,26 +2385,60 @@ html {
 
 .pdf-title {
   font-weight: 600;
-  color: #1e293b;
-  font-size: 0.92rem;
-  line-height: 1.3;
-  margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #0F172A;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: break-word;
+  transition: color 0.18s ease;
+}
+
+.pdf-item:hover .pdf-title {
+  color: #00457C;
 }
 
 .pdf-meta {
-  font-size: 0.78rem;
-  color: #64748b;
+  font-size: 0.8rem;
+  color: #64748B;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 0;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.pdf-type-tag {
+  background: #F1F5F9;
+  color: #00457C;
+  border: 1px solid #E2E8F0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
 }
 
 .pdf-action {
   flex-shrink: 0;
+}
+
+.pdf-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #00457C;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  transition: all 0.18s ease;
+}
+
+.pdf-item:hover .pdf-action-btn {
+  background: #00457C;
+  border-color: #00457C;
+  color: #FFFFFF;
 }
 
 /* ========== SAĞ REKLAM KOLONU (160px) ========== */
@@ -2637,47 +2696,45 @@ html {
   }
 
   .pdf-section {
-    padding: 1rem;
     border-radius: 12px;
   }
 
-  .pdf-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .pdf-section-header {
+    padding: 0.85rem 1rem;
+  }
+
+  .pdf-section-title {
+    font-size: 0.98rem;
   }
 
   .pdf-item {
-    padding: 12px;
+    padding: 0.85rem 1rem;
   }
 
   .pdf-item-inner {
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
   }
 
   .pdf-icon-box {
-    width: 38px;
-    height: 38px;
-    font-size: 1.25rem;
+    width: 36px;
+    height: 36px;
+    font-size: 1.1rem;
   }
 
   .pdf-title {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    font-size: 0.9rem;
     overflow-wrap: anywhere;
   }
 
   .pdf-action {
     width: 100%;
+    padding-left: 46px;
   }
 
-  .pdf-action .btn {
+  .pdf-action-btn {
     width: 100%;
-    display: inline-flex;
-    align-items: center;
     justify-content: center;
   }
 

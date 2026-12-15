@@ -711,6 +711,36 @@ class ContactForm(FlaskForm):
     submit = SubmitField('Gönder')
 
 
+class AnnouncementForm(FlaskForm):
+    """Admin duyuru ve bildirim formu"""
+    title = StringField('Duyuru Başlığı', validators=[
+        DataRequired(message='Duyuru başlığı gereklidir'),
+        Length(max=200, message='Başlık en fazla 200 karakter olabilir')
+    ])
+    summary = TextAreaField('Açıklama / Özet', validators=[Optional()])
+    category = SelectField('Kategori', choices=[
+        ('duyuru', 'Genel Duyuru'),
+        ('sinav', 'Sınav Takvimi'),
+        ('kamp', 'Kamp / Etkinlik'),
+        ('yenilik', 'Platform Yeniliği')
+    ], default='duyuru')
+    target_scope = SelectField('Hedef Kitle', choices=[
+        ('all', 'Tüm Öğrenciler'),
+        ('ortaokul', 'Ortaokul (5-8)'),
+        ('lise', 'Lise (9-12 ve Mezun)'),
+        ('lgs', 'LGS Grubu'),
+        ('yks', 'YKS (TYT-AYT) Grubu')
+    ], default='all')
+    cta_text = StringField('Buton Metni (İsteğe Bağlı)', validators=[Optional(), Length(max=80)])
+    cta_url = StringField('Buton Linki (İsteğe Bağlı)', validators=[Optional(), Length(max=255)])
+    show_banner = BooleanField('Üst Duyuru Bandında Göster', default=False)
+    is_pinned = BooleanField('Akışta Üste Sabitle', default=False)
+    is_active = BooleanField('Aktif mi?', default=True)
+    starts_at = StringField('Başlangıç Tarihi (YYYY-AA-GG)', validators=[Optional()])
+    expires_at = StringField('Bitiş Tarihi (YYYY-AA-GG)', validators=[Optional()])
+
+
+
 
 
 

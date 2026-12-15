@@ -1,9 +1,11 @@
 from flask import render_template, redirect, url_for, flash, request, abort, jsonify, session, g, current_app, send_from_directory, make_response
 from SF import app, db, bcrypt, ALLOWED_EXTENSIONS, ALLOWED_PDF_EXTENSIONS, limiter, csrf
 from flask_wtf.csrf import validate_csrf
-from SF.forms import LoginForm, RegistrationForm, AdminLoginForm, AdminRegisterForm, AdminEditForm, SinifForm, DersForm, UniteForm, IcerikForm, SoruEkleForm, SoruEditForm, DersNotuForm, VideoForm, VideoEditForm, DersNotuEditForm, CompleteProfileForm, ProfileUpdateForm, StudentSearchForm, BulkActionForm, AdminStudentEditForm, PasswordResetRequestForm, PasswordResetForm, HomepageSlideForm, ChangePasswordForm, ContactForm 
+from SF.forms import LoginForm, RegistrationForm, AdminLoginForm, AdminRegisterForm, AdminEditForm, SinifForm, DersForm, UniteForm, IcerikForm, SoruEkleForm, SoruEditForm, DersNotuForm, VideoForm, VideoEditForm, DersNotuEditForm, CompleteProfileForm, ProfileUpdateForm, StudentSearchForm, BulkActionForm, AdminStudentEditForm, PasswordResetRequestForm, PasswordResetForm, HomepageSlideForm, ChangePasswordForm, ContactForm, AnnouncementForm
 from SF.services.security_service import SecurityService
 from SF.models import User, Sinif, Ders, Unite, Icerik, Soru, DersNotu, VideoIcerik, Province, District, School, SchoolType, UserProgress, ActivityType, Settings, HomepageSlide, create_slug, UserLoginLog, LogActionType, UserConsent, ConsentType
+from SF.announcement_models import Announcement, AnnouncementSeen
+from SF.services.announcement_service import AnnouncementFeedService
 from SF.services.advanced_query_optimizer import AdvancedQueryOptimizer
 from SF.services.performance_monitor import performance_monitor
 from SF.services.query_optimizer import QueryOptimizer
@@ -3837,6 +3839,7 @@ def dashboard():
                 course_progress=[],
                 momentum={},
                 weak_topics=[],
+                recent_announcements=[],
                 is_admin=True
             )
 
@@ -4057,6 +4060,19 @@ def dashboard():
         # ✅ Zaman bazlı istatistikler
         time_stats = stats_service.get_time_based_stats()
 
+        # ✅ Sınıfın için yeni eklenenler & duyurular (son 5)
+        try:
+            user_sinif_ids = AnnouncementFeedService.resolve_sinif_ids_for_user(current_user)
+            recent_announcements = AnnouncementFeedService.get_feed(
+                sinif_ids=user_sinif_ids or None,
+                limit=5,
+                days=45,
+                user=current_user
+            )
+        except Exception as e:
+            app.logger.error(f"Dashboard recent_announcements error: {str(e)}")
+            recent_announcements = []
+
         # ✅ Template context
         context = {
             'siniflar': siniflar,
@@ -4073,6 +4089,7 @@ def dashboard():
             'course_progress': course_progress,  # ✅ Optimize edilmiş ders verileri
             'momentum': momentum,
             'weak_topics': weak_topics,
+            'recent_announcements': recent_announcements,
             'is_admin': False
         }
 
@@ -9157,7 +9174,218 @@ def update_slugs_command():
     
 @app.context_processor
 def inject_footer_shortcuts():
-    return {'footer_shortcuts': FOOTER_SHORTCUTS}   
+    return {'footer_shortcuts': FOOTER_SHORTCUTS}
+
+
+@app.context_processor
+def inject_announcements_context():
+    """Tüm HTML sayfalara aktif duyuru bandı ve okunmamış bildirim sayısını enjekte eder."""
+    if request.endpoint == 'static' or request.path.startswith('/api/'):
+        return {'site_banner': None, 'unread_announcements_count': 0}
+    try:
+        user_obj = current_user if current_user.is_authenticated else None
+        banner = AnnouncementFeedService.get_active_banner(user=user_obj)
+        unread = AnnouncementFeedService.get_unread_count(user_obj) if user_obj else 0
+        return {'site_banner': banner, 'unread_announcements_count': unread}
+    except Exception as e:
+        app.logger.debug(f"Announcements context skipped: {str(e)}")
+        return {'site_banner': None, 'unread_announcements_count': 0}
+
+
+@app.route('/yeni-eklenenler')
+def yeni_eklenenler():
+    """Herkese açık, sınıf ve tür filtreli yeni eklenenler ve duyurular akışı."""
+    sinif_slug = (request.args.get('sinif') or 'all').strip()
+    tur = (request.args.get('tur') or 'all').strip()
+
+    all_siniflar = Sinif.query.order_by(Sinif.id.asc()).all()
+    selected_sinif = None
+    if sinif_slug != 'all':
+        selected_sinif = Sinif.query.filter_by(slug=sinif_slug).first()
+
+    feed_items = AnnouncementFeedService.get_feed(
+        sinif_id=selected_sinif.id if selected_sinif else None,
+        item_type=tur,
+        limit=40,
+        days=90,
+        user=current_user if current_user.is_authenticated else None
+    )
+
+    return render_template(
+        'yeni_eklenenler.html',
+        feed_items=feed_items,
+        siniflar=all_siniflar,
+        selected_sinif=selected_sinif,
+        selected_sinif_slug=sinif_slug,
+        selected_tur=tur,
+        title='Yeni Eklenenler ve Duyurular'
+    )
+
+
+@app.route('/api/announcements/recent')
+def api_recent_announcements():
+    """Navbar bildirim zili için son 6 duyuru/yeni içerik öğesini JSON döndürür."""
+    try:
+        user_obj = current_user if current_user.is_authenticated else None
+        sinif_ids = AnnouncementFeedService.resolve_sinif_ids_for_user(user_obj) if user_obj else None
+        items = AnnouncementFeedService.get_feed(
+            sinif_ids=sinif_ids or None,
+            limit=6,
+            days=45,
+            user=user_obj
+        )
+        serialized = [
+            {
+                'id': item['id'],
+                'item_type': item['item_type'],
+                'badge_label': item['badge_label'],
+                'icon': item['icon'],
+                'title': item['title'],
+                'subtitle': item['subtitle'],
+                'meta_sinif': item['meta_sinif'],
+                'url': item['url'],
+                'date_str': item['date_str'],
+                'is_new': item['is_new'],
+                'is_pinned': item['is_pinned'],
+            }
+            for item in items
+        ]
+        return jsonify({'ok': True, 'items': serialized})
+    except Exception as e:
+        app.logger.error(f"api_recent_announcements error: {str(e)}")
+        return jsonify({'ok': False, 'items': []}), 500
+
+
+@app.route('/api/announcements/mark-seen', methods=['POST'])
+@login_required
+def api_mark_announcements_seen():
+    """Kullanıcının duyuru bildirimlerini okundu olarak işaretler."""
+    try:
+        AnnouncementFeedService.mark_seen(current_user.id)
+        return jsonify({'ok': True})
+    except Exception as e:
+        app.logger.error(f"api_mark_announcements_seen error: {str(e)}")
+        return jsonify({'ok': False}), 500
+
+
+def _populate_announcement_scope_choices(form):
+    base_choices = [
+        ('all', 'Tüm Öğrenciler'),
+        ('ortaokul', 'Ortaokul (5-8)'),
+        ('lise', 'Lise (9-12 ve Mezun)'),
+        ('lgs', 'LGS Grubu'),
+        ('yks', 'YKS (TYT-AYT) Grubu'),
+    ]
+    sinif_choices = [(f'sinif:{s.id}', f'Sadece {s.sinif}') for s in Sinif.query.order_by(Sinif.id.asc()).all()]
+    form.target_scope.choices = base_choices + sinif_choices
+
+
+def _parse_announcement_date(date_str):
+    val = (date_str or '').strip()
+    if not val:
+        return None
+    return datetime.strptime(val, '%Y-%m-%d')
+
+
+@app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcements')
+@admin_required
+def list_announcements():
+    announcements = Announcement.query.order_by(Announcement.is_pinned.desc(), Announcement.created_at.desc()).all()
+    return render_template('admin/list_announcements.html', announcements=announcements)
+
+
+@app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/add', methods=['GET', 'POST'])
+@admin_required
+def add_announcement():
+    form = AnnouncementForm()
+    _populate_announcement_scope_choices(form)
+    if form.validate_on_submit():
+        try:
+            starts_at = _parse_announcement_date(form.starts_at.data)
+            expires_at = _parse_announcement_date(form.expires_at.data)
+            if expires_at:
+                expires_at = expires_at.replace(hour=23, minute=59, second=59)
+        except ValueError:
+            flash('Tarih formatı YYYY-AA-GG şeklinde olmalıdır.', 'danger')
+            return render_template('admin/add_announcement.html', form=form)
+
+        ann = Announcement(
+            title=form.title.data.strip(),
+            summary=(form.summary.data or '').strip() or None,
+            category=form.category.data,
+            target_scope=form.target_scope.data,
+            cta_text=(form.cta_text.data or '').strip() or None,
+            cta_url=(form.cta_url.data or '').strip() or None,
+            show_banner=bool(form.show_banner.data),
+            is_pinned=bool(form.is_pinned.data),
+            is_active=bool(form.is_active.data),
+            starts_at=starts_at,
+            expires_at=expires_at,
+        )
+        db.session.add(ann)
+        db.session.commit()
+        flash('Duyuru başarıyla oluşturuldu!', 'success')
+        return redirect(url_for('list_announcements'))
+    return render_template('admin/add_announcement.html', form=form)
+
+
+@app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/<int:ann_id>/edit', methods=['GET', 'POST'])
+@admin_required
+def edit_announcement(ann_id):
+    ann = Announcement.query.get_or_404(ann_id)
+    form = AnnouncementForm(obj=ann)
+    _populate_announcement_scope_choices(form)
+
+    if request.method == 'GET':
+        form.starts_at.data = ann.starts_at.strftime('%Y-%m-%d') if ann.starts_at else ''
+        form.expires_at.data = ann.expires_at.strftime('%Y-%m-%d') if ann.expires_at else ''
+
+    if form.validate_on_submit():
+        try:
+            starts_at = _parse_announcement_date(form.starts_at.data)
+            expires_at = _parse_announcement_date(form.expires_at.data)
+            if expires_at:
+                expires_at = expires_at.replace(hour=23, minute=59, second=59)
+        except ValueError:
+            flash('Tarih formatı YYYY-AA-GG şeklinde olmalıdır.', 'danger')
+            return render_template('admin/edit_announcement.html', form=form, ann=ann)
+
+        ann.title = form.title.data.strip()
+        ann.summary = (form.summary.data or '').strip() or None
+        ann.category = form.category.data
+        ann.target_scope = form.target_scope.data
+        ann.cta_text = (form.cta_text.data or '').strip() or None
+        ann.cta_url = (form.cta_url.data or '').strip() or None
+        ann.show_banner = bool(form.show_banner.data)
+        ann.is_pinned = bool(form.is_pinned.data)
+        ann.is_active = bool(form.is_active.data)
+        ann.starts_at = starts_at
+        ann.expires_at = expires_at
+        db.session.commit()
+        flash('Duyuru güncellendi!', 'success')
+        return redirect(url_for('list_announcements'))
+
+    return render_template('admin/edit_announcement.html', form=form, ann=ann)
+
+
+@app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/<int:ann_id>/toggle', methods=['POST'])
+@admin_required
+def toggle_announcement(ann_id):
+    ann = Announcement.query.get_or_404(ann_id)
+    ann.is_active = not bool(ann.is_active)
+    db.session.commit()
+    flash(f"Duyuru {'aktif' if ann.is_active else 'pasif'} hale getirildi.", 'success')
+    return redirect(url_for('list_announcements'))
+
+
+@app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/<int:ann_id>/delete', methods=['POST'])
+@admin_required
+def delete_announcement(ann_id):
+    ann = Announcement.query.get_or_404(ann_id)
+    db.session.delete(ann)
+    db.session.commit()
+    flash('Duyuru silindi!', 'success')
+    return redirect(url_for('list_announcements'))   
 
 
     

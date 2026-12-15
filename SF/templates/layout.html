@@ -531,11 +531,13 @@
             </a>
             <div class="collapse navbar-collapse">
                 <ul class="navbar-nav me-auto d-none d-md-flex">
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('yeni_eklenenler') }}">Yeni Eklenenler</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('about') }}">Hakkımızda</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('how_it_works') }}">Nasıl Çalışır?</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('contact') }}">İletişim</a></li>
                 </ul>
                 <ul class="navbar-nav align-items-center ms-auto">
+                    {% include 'partials/announcement_bell.html' %}
                     {% if current_user.is_authenticated %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown"
@@ -606,6 +608,7 @@
     {% endif %}
 
     <div class="content-main{% if request.endpoint and 'icerik' in request.endpoint %} content-main-with-sidebar{% endif %}">
+        {% include 'partials/announcement_banner.html' %}
         
         <!-- HEADER REKLAM ALANI -->
         {% if request.endpoint and request.endpoint in ['icerik', 'soru_coz', 'dashboard', 'sinif', 'ders'] %}

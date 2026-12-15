@@ -1,0 +1,127 @@
+<li class="nav-item dropdown sd-bell-wrap">
+    <a class="nav-link position-relative d-inline-flex align-items-center justify-content-center px-2"
+       href="#"
+       id="sdAnnouncementBellBtn"
+       role="button"
+       data-bs-toggle="dropdown"
+       data-bs-auto-close="outside"
+       aria-expanded="false"
+       aria-label="Duyurular ve Yeni Eklenenler">
+        <i class="bi bi-bell fs-5" aria-hidden="true"></i>
+        {% if current_user.is_authenticated and unread_announcements_count and unread_announcements_count > 0 %}
+        <span id="sdBellBadge"
+              class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+              style="font-size: 0.62rem; padding: 0.22em 0.45em; margin-top: 8px; margin-left: -6px;">
+            {{ '9+' if unread_announcements_count > 9 else unread_announcements_count }}
+        </span>
+        {% endif %}
+    </a>
+    <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0 sd-bell-menu"
+         aria-labelledby="sdAnnouncementBellBtn"
+         style="width: min(340px, 92vw); border-radius: 12px; overflow: hidden; border: 1px solid #E2E8F0 !important;">
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom" style="background: #F8FAFC;">
+            <span class="fw-bold small" style="color: #00457C;">
+                <i class="bi bi-megaphone me-1" aria-hidden="true"></i>Duyurular &amp; Yenilikler
+            </span>
+            <a href="{{ url_for('yeni_eklenenler') }}" class="small text-decoration-none fw-semibold" style="color: #00A5AD;">
+                Tümünü Gör
+            </a>
+        </div>
+        <div id="sdBellList" style="max-height: 320px; overflow-y: auto;">
+            <div class="text-center py-4 text-muted small">Yükleniyor...</div>
+        </div>
+        <div class="px-3 py-2 border-top text-center" style="background: #F8FAFC;">
+            <a href="{{ url_for('yeni_eklenenler') }}" class="small fw-semibold text-decoration-none" style="color: #00457C;">
+                Tüm Yeni Eklenenleri İncele <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+</li>
+<script>
+(function() {
+    if (window.__sdBellInitialized) return;
+    window.__sdBellInitialized = true;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var bellBtn = document.getElementById('sdAnnouncementBellBtn');
+        var listEl = document.getElementById('sdBellList');
+        var badgeEl = document.getElementById('sdBellBadge');
+        if (!bellBtn || !listEl) return;
+
+        var loaded = false;
+        var markedSeen = false;
+
+        function renderItems(items) {
+            if (!items || !items.length) {
+                listEl.innerHTML = '<div class="text-center py-4 px-3 text-muted small">Şu an görüntülenecek yeni paylaşım bulunmuyor.</div>';
+                return;
+            }
+            var html = '';
+            items.forEach(function(item) {
+                var safeTitle = document.createElement('div');
+                safeTitle.textContent = item.title || '';
+                var safeSub = document.createElement('div');
+                safeSub.textContent = item.subtitle || '';
+                var safeMeta = document.createElement('div');
+                safeMeta.textContent = (item.meta_sinif ? item.meta_sinif + ' · ' : '') + (item.date_str || '');
+                var safeBadge = document.createElement('div');
+                safeBadge.textContent = item.badge_label || '';
+
+                html += '<a href="' + encodeURI(item.url || '/yeni-eklenenler') + '" ' +
+                    'class="d-block px-3 py-2 text-decoration-none border-bottom sd-bell-item" ' +
+                    'style="color: #0F172A;" ' +
+                    'data-ann-id="' + (item.id || '') + '" data-ann-type="' + (item.item_type || '') + '">' +
+                    '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                        '<span class="badge rounded-pill" style="background: #EFF6FF; color: #00457C; font-size: 0.68rem;">' + safeBadge.innerHTML + '</span>' +
+                        '<span class="text-muted" style="font-size: 0.7rem;">' + safeMeta.innerHTML + '</span>' +
+                    '</div>' +
+                    '<div class="fw-semibold" style="font-size: 0.84rem; line-height: 1.35;">' + safeTitle.innerHTML + '</div>' +
+                    (safeSub.innerHTML ? '<div class="text-muted text-truncate" style="font-size: 0.76rem;">' + safeSub.innerHTML + '</div>' : '') +
+                    '</a>';
+            });
+            listEl.innerHTML = html;
+        }
+
+        bellBtn.addEventListener('shown.bs.dropdown', function() {
+            if (!loaded) {
+                fetch('/api/announcements/recent', { credentials: 'same-origin' })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        loaded = true;
+                        renderItems(data && data.items ? data.items : []);
+                    })
+                    .catch(function() {
+                        listEl.innerHTML = '<div class="text-center py-3 text-muted small">Bildirimler yüklenemedi.</div>';
+                    });
+            }
+
+            if (!markedSeen && badgeEl) {
+                markedSeen = true;
+                var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                var csrfInput = document.querySelector('input[name="csrf_token"]');
+                var token = (csrfMeta && csrfMeta.getAttribute('content')) || (csrfInput && csrfInput.value) || '';
+                fetch('/api/announcements/mark-seen', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: token ? { 'X-CSRFToken': token } : {}
+                }).then(function(r) {
+                    if (r.ok && badgeEl) {
+                        badgeEl.style.display = 'none';
+                    }
+                }).catch(function() {});
+            }
+        });
+
+        listEl.addEventListener('click', function(e) {
+            var a = e.target.closest('a.sd-bell-item');
+            if (a && typeof window.sfTrackEvent === 'function') {
+                window.sfTrackEvent('announcement_click', {
+                    source: 'navbar_bell',
+                    item_type: a.getAttribute('data-ann-type') || '',
+                    item_id: a.getAttribute('data-ann-id') || ''
+                });
+            }
+        });
+    });
+})();
+</script>

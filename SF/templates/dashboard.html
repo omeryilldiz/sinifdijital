@@ -797,6 +797,62 @@
                 </div>
             </div>
         </div>
+
+        {% if not is_admin %}
+        <!-- Sınıfın İçin Yeni Eklenenler & Duyurular -->
+        <div class="col-12">
+            <div class="card sd-card">
+                <div class="card-header sd-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h5 class="sd-card-title">
+                        <i class="bi bi-megaphone me-2" style="color: var(--sd-teal);"></i>
+                        Sınıfın İçin Yeni Eklenenler &amp; Duyurular
+                    </h5>
+                    <a href="{{ url_for('yeni_eklenenler') }}" class="btn sd-btn-outline-navy btn-sm">
+                        Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if recent_announcements %}
+                    <div class="d-flex flex-column gap-2">
+                        {% for item in recent_announcements %}
+                        <a href="{{ item.url }}" class="sd-list-link text-decoration-none d-block border rounded-3 px-3 py-2">
+                            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
+                                <div class="d-flex align-items-start gap-2 min-w-0">
+                                    <span class="badge rounded-pill mt-1 flex-shrink-0"
+                                          style="background-color: var(--sd-navy-soft); color: var(--sd-navy); font-size: 0.72rem;">
+                                        {{ item.badge_label }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold" style="color: var(--sd-text); font-size: 0.92rem;">
+                                            {{ item.title }}
+                                        </div>
+                                        {% if item.subtitle %}
+                                        <small class="d-block text-truncate" style="color: var(--sd-muted);">
+                                            {{ item.subtitle }}
+                                        </small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    <small style="color: var(--sd-muted);">{{ item.date_str }}</small>
+                                    <span class="small fw-semibold" style="color: var(--sd-teal);">
+                                        {{ item.cta_text }} <i class="bi bi-chevron-right"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-3">
+                        <p class="mb-2 small" style="color: var(--sd-muted);">Sınıfın için yakın zamanda eklenen yeni paylaşım bulunmuyor.</p>
+                        <a href="{{ url_for('yeni_eklenenler') }}" class="btn sd-btn-outline-navy btn-sm">Tüm Paylaşımlara Bak</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <!-- DASHBOARD FOOTER REKLAM ALANI -->

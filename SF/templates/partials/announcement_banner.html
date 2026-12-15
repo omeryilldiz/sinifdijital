@@ -1,0 +1,49 @@
+{% if site_banner %}
+<div id="sdSiteBanner"
+     class="sd-site-banner d-none"
+     data-banner-id="{{ site_banner.id }}"
+     role="region"
+     aria-label="Önemli Duyuru"
+     style="background: #EFF6FF; border-bottom: 1px solid #BFDBFE; color: #00457C;">
+    <div class="container-fluid py-2 px-3 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap min-w-0" style="font-size: 0.88rem;">
+            <span class="badge rounded-pill" style="background: #00457C; color: #FFFFFF; font-size: 0.7rem;">Duyuru</span>
+            <span class="fw-semibold text-truncate">{{ site_banner.title }}</span>
+            {% if site_banner.cta_url %}
+            <a href="{{ site_banner.cta_url }}"
+               class="fw-bold text-decoration-none"
+               style="color: #00A5AD; white-space: nowrap;">
+                {{ site_banner.cta_text or 'İncele' }} <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </div>
+        <button type="button"
+                id="sdBannerCloseBtn"
+                class="btn-close btn-sm flex-shrink-0"
+                aria-label="Duyuruyu kapat"
+                style="font-size: 0.72rem;"></button>
+    </div>
+</div>
+<script>
+(function() {
+    var banner = document.getElementById('sdSiteBanner');
+    if (!banner) return;
+    var bid = banner.getAttribute('data-banner-id');
+    var key = 'sd_dismissed_banner_' + bid;
+    try {
+        if (!localStorage.getItem(key)) {
+            banner.classList.remove('d-none');
+        }
+        var closeBtn = document.getElementById('sdBannerCloseBtn');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function() {
+                localStorage.setItem(key, '1');
+                banner.classList.add('d-none');
+            });
+        }
+    } catch (e) {
+        banner.classList.remove('d-none');
+    }
+})();
+</script>
+{% endif %}

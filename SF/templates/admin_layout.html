@@ -613,6 +613,13 @@
                         <span>Ana Sayfa Slaytları</span>
                     </a>
                 </li>
+                <li class="admin-nav-item">
+                    <a href="{{ url_for('list_announcements') }}"
+                        class="admin-nav-link {{ 'active' if request.endpoint in ['list_announcements', 'add_announcement', 'edit_announcement'] }}">
+                        <i class="bi bi-megaphone"></i>
+                        <span>Duyurular</span>
+                    </a>
+                </li>
             </ul>
 
             <!-- Öğrenci Yönetimi -->

@@ -389,6 +389,9 @@ body {
                 <span style="color: var(--primary-color); font-weight: bold;">Sınıf</span>
                 <span style="color: var(--accent-color); font-weight: 600;">Dijital</span>
             </a>
+            <ul class="navbar-nav flex-row align-items-center ms-auto me-2 me-lg-3">
+                {% include 'partials/announcement_bell.html' %}
+            </ul>
             <!-- Başta bulunan iconu kaldırdık -->
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarRight" aria-controls="navbarRight" aria-expanded="false" aria-label="Menüyü Aç">
                 <span class="navbar-toggler-icon"></span>
@@ -522,6 +525,7 @@ body {
 
     <!-- Ana İçerik -->
     <div class="main-content">
+        {% include 'partials/announcement_banner.html' %}
         {% block content %}{% endblock %}
     </div>
 

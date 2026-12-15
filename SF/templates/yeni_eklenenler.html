@@ -1,0 +1,247 @@
+{% extends "layout.html" %}
+
+{% block title %}Yeni Eklenenler ve Duyurular | Sınıf Dijital{% endblock %}
+{% block meta_description %}Sınıf Dijital'e yeni eklenen konu anlatımları, PDF ders notları, çözümlü testler, ders videoları ve güncel duyurular.{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .sd-feed-hero {
+        background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%);
+        border-bottom: 1px solid #E2E8F0;
+        padding: 2.25rem 0;
+    }
+
+    .sd-feed-title {
+        font-family: 'Montserrat', sans-serif;
+        font-weight: 800;
+        color: #00457C;
+        font-size: clamp(1.5rem, 2.5vw, 2rem);
+        letter-spacing: -0.02em;
+    }
+
+    .sd-filter-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+    }
+
+    .sd-filter-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.38rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #334155;
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 999px;
+        text-decoration: none;
+        transition: all 0.16s ease;
+    }
+
+    .sd-filter-pill:hover {
+        border-color: #00457C;
+        color: #00457C;
+        background: #EFF6FF;
+    }
+
+    .sd-filter-pill.active {
+        background: #00457C;
+        border-color: #00457C;
+        color: #FFFFFF;
+    }
+
+    .sd-feed-list {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+    .sd-feed-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #E2E8F0;
+        border-left: 3px solid transparent;
+        text-decoration: none;
+        transition: background-color 0.18s ease, border-left-color 0.18s ease;
+    }
+
+    .sd-feed-row:last-child {
+        border-bottom: 0;
+    }
+
+    .sd-feed-row:hover {
+        background: #F8FAFC;
+        border-left-color: #00A5AD;
+    }
+
+    .sd-feed-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: #EFF6FF;
+        color: #00457C;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+
+    .sd-badge-navy { background: #EFF6FF; color: #00457C; border: 1px solid #BFDBFE; }
+    .sd-badge-blue { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+    .sd-badge-teal { background: #ECFEFF; color: #0F766E; border: 1px solid #99F6E4; }
+    .sd-badge-rose { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+    .sd-badge-amber { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .sd-badge-emerald { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .sd-badge-indigo { background: #EEF2FF; color: #3730A3; border: 1px solid #C7D2FE; }
+
+    .sd-feed-cta {
+        padding: 0.42rem 0.9rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #00457C;
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .sd-feed-row:hover .sd-feed-cta {
+        background: #00457C;
+        border-color: #00457C;
+        color: #FFFFFF;
+    }
+
+    @media (max-width: 575.98px) {
+        .sd-feed-row {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        .sd-feed-cta {
+            width: 100%;
+            text-align: center;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="sd-feed-hero">
+    <div class="container">
+        <span class="badge rounded-pill mb-2" style="background: #EFF6FF; color: #00457C; border: 1px solid #BFDBFE;">
+            Güncel Akış
+        </span>
+        <h1 class="sd-feed-title mb-2">Yeni Eklenenler &amp; Duyurular</h1>
+        <p class="text-muted mb-0" style="max-width: 680px;">
+            Sınıfına ve sınav hedefine göre yeni eklenen konu anlatımları, PDF ders notları, çözümlü testler ve platform duyurularını tek yerden takip et.
+        </p>
+    </div>
+</section>
+
+<div class="container py-4">
+    <!-- Filtreler -->
+    <div class="sd-filter-card mb-4">
+        <div class="mb-3">
+            <div class="small fw-bold text-uppercase mb-2" style="color: #64748B;">İçerik Türü</div>
+            <div class="d-flex flex-wrap gap-2">
+                {% set types = [('all', 'Tümü'), ('duyuru', 'Duyurular'), ('konu', 'Konu Anlatımı'), ('pdf', 'PDF Ders Notu'), ('test', 'Çözümlü Test'), ('video', 'Ders Videosu')] %}
+                {% for t_key, t_lbl in types %}
+                <a href="{{ url_for('yeni_eklenenler', sinif=selected_sinif_slug, tur=t_key) }}"
+                   class="sd-filter-pill {{ 'active' if selected_tur == t_key }}">
+                    {{ t_lbl }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        <div>
+            <div class="small fw-bold text-uppercase mb-2" style="color: #64748B;">Sınıf / Sınav</div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('yeni_eklenenler', sinif='all', tur=selected_tur) }}"
+                   class="sd-filter-pill {{ 'active' if selected_sinif_slug == 'all' }}">
+                    Tüm Sınıflar
+                </a>
+                {% for s in siniflar %}
+                <a href="{{ url_for('yeni_eklenenler', sinif=s.slug, tur=selected_tur) }}"
+                   class="sd-filter-pill {{ 'active' if selected_sinif_slug == s.slug }}">
+                    {{ s.sinif }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Akış Listesi -->
+    {% if feed_items %}
+    <div class="sd-feed-list" id="sdPublicFeedList">
+        {% for item in feed_items %}
+        <a href="{{ item.url }}"
+           class="sd-feed-row"
+           data-ann-id="{{ item.id }}"
+           data-ann-type="{{ item.item_type }}">
+            <div class="d-flex align-items-start gap-3 min-w-0">
+                <div class="sd-feed-icon" aria-hidden="true">
+                    <i class="bi {{ item.icon }}"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                        <span class="badge rounded-pill {{ item.badge_class }}" style="font-size: 0.72rem;">
+                            {{ item.badge_label }}
+                        </span>
+                        {% if item.is_pinned %}
+                        <span class="badge rounded-pill bg-warning text-dark" style="font-size: 0.7rem;">
+                            <i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Sabit
+                        </span>
+                        {% elif item.is_new %}
+                        <span class="badge rounded-pill bg-success-subtle text-success" style="font-size: 0.7rem;">Yeni</span>
+                        {% endif %}
+                        <small class="text-muted">{{ item.meta_sinif }} · {{ item.date_str }}</small>
+                    </div>
+                    <div class="fw-semibold" style="color: #0F172A; font-size: 0.98rem;">{{ item.title }}</div>
+                    {% if item.subtitle %}
+                    <div class="small text-muted mt-1">{{ item.subtitle }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            <span class="sd-feed-cta">
+                {{ item.cta_text }} <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+            </span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card border shadow-sm">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-inbox text-muted" style="font-size: 2.5rem;"></i>
+            <h5 class="mt-3 mb-1">Bu filtrede henüz paylaşım bulunmuyor</h5>
+            <p class="text-muted small mb-3">Diğer sınıf veya içerik türlerini seçerek tüm güncellemeleri görebilirsiniz.</p>
+            <a href="{{ url_for('yeni_eklenenler') }}" class="btn btn-primary btn-sm">Filtreleri Temizle</a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var feedList = document.getElementById('sdPublicFeedList');
+    if (!feedList) return;
+    feedList.addEventListener('click', function(e) {
+        var row = e.target.closest('a.sd-feed-row');
+        if (row && typeof window.sfTrackEvent === 'function') {
+            window.sfTrackEvent('announcement_click', {
+                source: 'public_feed',
+                item_type: row.getAttribute('data-ann-type') || '',
+                item_id: row.getAttribute('data-ann-id') || ''
+            });
+        }
+    });
+});
+</script>
+{% endblock %}
