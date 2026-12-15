@@ -1,3 +1,89 @@
+<style>
+    .sd-bell-menu {
+        width: 340px;
+        max-width: calc(100vw - 24px);
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #E2E8F0 !important;
+        z-index: 1080;
+    }
+
+    .sd-bell-header {
+        background: #F8FAFC;
+    }
+
+    .sd-bell-item {
+        color: #0F172A;
+        transition: background-color 0.15s ease;
+    }
+
+    .sd-bell-item:hover {
+        background: #F8FAFC;
+    }
+
+    .sd-bell-item-title {
+        font-size: 0.84rem;
+        line-height: 1.35;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .sd-bell-item-sub {
+        font-size: 0.76rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .sd-bell-item-meta {
+        font-size: 0.7rem;
+    }
+
+    .sd-bell-item-badge {
+        background: #EFF6FF;
+        color: #00457C;
+        font-size: 0.68rem;
+    }
+
+    @media (max-width: 767.98px) {
+        .sd-bell-menu.show {
+            position: fixed !important;
+            top: 64px !important;
+            left: 12px !important;
+            right: 12px !important;
+            width: auto !important;
+            max-width: none !important;
+            transform: none !important;
+            z-index: 1080 !important;
+        }
+
+        .sd-bell-header {
+            padding: 0.55rem 0.75rem !important;
+            font-size: 0.78rem !important;
+        }
+
+        .sd-bell-item {
+            padding: 0.55rem 0.75rem !important;
+        }
+
+        .sd-bell-item-title {
+            font-size: 0.8rem !important;
+            line-height: 1.3 !important;
+        }
+
+        .sd-bell-item-sub {
+            font-size: 0.72rem !important;
+        }
+
+        .sd-bell-item-meta {
+            font-size: 0.66rem !important;
+        }
+
+        .sd-bell-item-badge {
+            font-size: 0.64rem !important;
+        }
+    }
+</style>
 <li class="nav-item dropdown sd-bell-wrap">
     <a class="nav-link position-relative d-inline-flex align-items-center justify-content-center px-2"
        href="#"
@@ -17,9 +103,8 @@
         {% endif %}
     </a>
     <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0 sd-bell-menu"
-         aria-labelledby="sdAnnouncementBellBtn"
-         style="width: min(340px, 92vw); border-radius: 12px; overflow: hidden; border: 1px solid #E2E8F0 !important;">
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom" style="background: #F8FAFC;">
+         aria-labelledby="sdAnnouncementBellBtn">
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom sd-bell-header">
             <span class="fw-bold small" style="color: #00457C;">
                 <i class="bi bi-megaphone me-1" aria-hidden="true"></i>Duyurular &amp; Yenilikler
             </span>
@@ -27,7 +112,7 @@
                 Tümünü Gör
             </a>
         </div>
-        <div id="sdBellList" style="max-height: 320px; overflow-y: auto;">
+        <div id="sdBellList" style="max-height: 320px; overflow-y: auto; overflow-x: hidden;">
             <div class="text-center py-4 text-muted small">Yükleniyor...</div>
         </div>
         <div class="px-3 py-2 border-top text-center" style="background: #F8FAFC;">
@@ -69,14 +154,13 @@
 
                 html += '<a href="' + encodeURI(item.url || '/yeni-eklenenler') + '" ' +
                     'class="d-block px-3 py-2 text-decoration-none border-bottom sd-bell-item" ' +
-                    'style="color: #0F172A;" ' +
                     'data-ann-id="' + (item.id || '') + '" data-ann-type="' + (item.item_type || '') + '">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-1">' +
-                        '<span class="badge rounded-pill" style="background: #EFF6FF; color: #00457C; font-size: 0.68rem;">' + safeBadge.innerHTML + '</span>' +
-                        '<span class="text-muted" style="font-size: 0.7rem;">' + safeMeta.innerHTML + '</span>' +
+                    '<div class="d-flex justify-content-between align-items-center gap-2 mb-1">' +
+                        '<span class="badge rounded-pill sd-bell-item-badge">' + safeBadge.innerHTML + '</span>' +
+                        '<span class="text-muted sd-bell-item-meta">' + safeMeta.innerHTML + '</span>' +
                     '</div>' +
-                    '<div class="fw-semibold" style="font-size: 0.84rem; line-height: 1.35;">' + safeTitle.innerHTML + '</div>' +
-                    (safeSub.innerHTML ? '<div class="text-muted text-truncate" style="font-size: 0.76rem;">' + safeSub.innerHTML + '</div>' : '') +
+                    '<div class="fw-semibold sd-bell-item-title">' + safeTitle.innerHTML + '</div>' +
+                    (safeSub.innerHTML ? '<div class="text-muted sd-bell-item-sub">' + safeSub.innerHTML + '</div>' : '') +
                     '</a>';
             });
             listEl.innerHTML = html;
@@ -98,7 +182,7 @@
             if (!markedSeen && badgeEl) {
                 markedSeen = true;
                 var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-                var csrfInput = document.querySelector('input[name="csrf_token"]');
+                var csrfInput = document.querySelector('input[name="csrf-token"]');
                 var token = (csrfMeta && csrfMeta.getAttribute('content')) || (csrfInput && csrfInput.value) || '';
                 fetch('/api/announcements/mark-seen', {
                     method: 'POST',
