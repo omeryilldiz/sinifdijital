@@ -120,7 +120,125 @@
         color: #FFFFFF;
     }
 
+    /* Sabit Duyurular Kayma Vitrin (Carousel) */
+    .sd-pin-showcase {
+        background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 100%);
+        border: 1px solid #FDE68A;
+        border-radius: 14px;
+        overflow: hidden;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 4px 14px rgba(180, 83, 9, 0.06);
+    }
+
+    .sd-pin-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.7rem 1.1rem;
+        border-bottom: 1px solid #FDE68A;
+        background: rgba(254, 243, 199, 0.45);
+    }
+
+    .sd-pin-viewport {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+    }
+
+    .sd-pin-track {
+        position: relative;
+    }
+
+    .sd-pin-slide {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 1.1rem 1.25rem;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        color: #0F172A;
+        opacity: 0;
+        transform: translateY(100%);
+        pointer-events: none;
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+
+    .sd-pin-slide.is-active {
+        position: relative;
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+        z-index: 2;
+    }
+
+    .sd-pin-slide.is-leaving {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        opacity: 0;
+        transform: translateY(-100%);
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .sd-pin-nav-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        border: 1px solid #FCD34D;
+        background: #FFFFFF;
+        color: #92400E;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+    .sd-pin-nav-btn:hover {
+        background: #FEF3C7;
+    }
+
+    .sd-pin-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .sd-pin-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        border: 0;
+        padding: 0;
+        background: #FCD34D;
+        cursor: pointer;
+        transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .sd-pin-dot.active {
+        width: 18px;
+        background: #B45309;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sd-pin-slide {
+            transition: none;
+        }
+    }
+
     @media (max-width: 575.98px) {
+        .sd-pin-slide {
+            flex-direction: column;
+            align-items: flex-start;
+        }
         .sd-feed-row {
             flex-direction: column;
             align-items: flex-start;
@@ -178,10 +296,80 @@
         </div>
     </div>
 
+    <!-- Sabit Duyurular Kayma Alanı (En Fazla 3) -->
+    {% if pinned_items %}
+    <div class="sd-pin-showcase" id="sdPinnedCarousel" aria-label="Sabit Duyurular">
+        <div class="sd-pin-header">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-pin-angle-fill text-warning" aria-hidden="true"></i>
+                <span class="fw-bold small" style="color: #92400E;">Öne Çıkan Sabit Duyurular</span>
+                {% if pinned_items|length > 1 %}
+                <span class="badge rounded-pill bg-white text-dark border" id="sdPinCounter" style="font-size: 0.7rem;">
+                    1 / {{ pinned_items|length }}
+                </span>
+                {% endif %}
+            </div>
+            {% if pinned_items|length > 1 %}
+            <div class="d-flex align-items-center gap-2">
+                <div class="sd-pin-dots" role="tablist" aria-label="Sabit duyuru seçimi">
+                    {% for item in pinned_items %}
+                    <button type="button"
+                            class="sd-pin-dot {% if loop.first %}active{% endif %}"
+                            data-slide-to="{{ loop.index0 }}"
+                            aria-label="Duyuru {{ loop.index }}"></button>
+                    {% endfor %}
+                </div>
+                <button type="button" class="sd-pin-nav-btn" id="sdPinPrev" aria-label="Önceki sabit duyuru">
+                    <i class="bi bi-chevron-up" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="sd-pin-nav-btn" id="sdPinNext" aria-label="Sonraki sabit duyuru">
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        <div class="sd-pin-viewport">
+            <div class="sd-pin-track" id="sdPinTrack">
+                {% for item in pinned_items %}
+                <a href="{{ item.url }}"
+                   class="sd-pin-slide {% if loop.first %}is-active{% endif %}"
+                   data-ann-id="{{ item.id }}"
+                   data-ann-type="{{ item.item_type }}">
+                    <div class="d-flex align-items-start gap-3 min-w-0">
+                        <div class="sd-feed-icon" style="background: #FEF3C7; color: #B45309;" aria-hidden="true">
+                            <i class="bi {{ item.icon }}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                <span class="badge rounded-pill {{ item.badge_class }}" style="font-size: 0.72rem;">
+                                    {{ item.badge_label }}
+                                </span>
+                                <span class="badge rounded-pill bg-warning text-dark" style="font-size: 0.7rem;">
+                                    <i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Sabit
+                                </span>
+                                <small class="text-muted">{{ item.meta_sinif }} · {{ item.date_str }}</small>
+                            </div>
+                            <div class="fw-bold" style="color: #0F172A; font-size: 1rem;">{{ item.title }}</div>
+                            {% if item.subtitle %}
+                            <div class="small text-muted mt-1">{{ item.subtitle }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <span class="sd-feed-cta">
+                        {{ item.cta_text }} <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Akış Listesi -->
-    {% if feed_items %}
+    {% set list_items = regular_items if regular_items is defined else feed_items %}
+    {% if list_items %}
     <div class="sd-feed-list" id="sdPublicFeedList">
-        {% for item in feed_items %}
+        {% for item in list_items %}
         <a href="{{ item.url }}"
            class="sd-feed-row"
            data-ann-id="{{ item.id }}"
@@ -216,7 +404,7 @@
         </a>
         {% endfor %}
     </div>
-    {% else %}
+    {% elif not pinned_items %}
     <div class="card border shadow-sm">
         <div class="card-body text-center py-5">
             <i class="bi bi-inbox text-muted" style="font-size: 2.5rem;"></i>
@@ -231,17 +419,86 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var feedList = document.getElementById('sdPublicFeedList');
-    if (!feedList) return;
-    feedList.addEventListener('click', function(e) {
-        var row = e.target.closest('a.sd-feed-row');
-        if (row && typeof window.sfTrackEvent === 'function') {
-            window.sfTrackEvent('announcement_click', {
-                source: 'public_feed',
-                item_type: row.getAttribute('data-ann-type') || '',
-                item_id: row.getAttribute('data-ann-id') || ''
+    if (feedList) {
+        feedList.addEventListener('click', function(e) {
+            var row = e.target.closest('a.sd-feed-row');
+            if (row && typeof window.sfTrackEvent === 'function') {
+                window.sfTrackEvent('announcement_click', {
+                    source: 'public_feed',
+                    item_type: row.getAttribute('data-ann-type') || '',
+                    item_id: row.getAttribute('data-ann-id') || ''
+                });
+            }
+        });
+    }
+
+    var carousel = document.getElementById('sdPinnedCarousel');
+    var track = document.getElementById('sdPinTrack');
+    if (carousel && track) {
+        var slides = track.querySelectorAll('.sd-pin-slide');
+        var total = slides.length;
+        if (total > 1) {
+            var idx = 0;
+            var dots = carousel.querySelectorAll('.sd-pin-dot');
+            var counter = document.getElementById('sdPinCounter');
+            var prevBtn = document.getElementById('sdPinPrev');
+            var nextBtn = document.getElementById('sdPinNext');
+            var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var timer = null;
+
+            function goTo(newIdx) {
+                var nextIdx = (newIdx + total) % total;
+                if (nextIdx === idx) return;
+                var prevSlide = slides[idx];
+                var nextSlide = slides[nextIdx];
+                prevSlide.classList.remove('is-active');
+                prevSlide.classList.add('is-leaving');
+                setTimeout(function() { prevSlide.classList.remove('is-leaving'); }, 560);
+                nextSlide.classList.remove('is-leaving');
+                nextSlide.classList.add('is-active');
+                idx = nextIdx;
+                dots.forEach(function(d, i) { d.classList.toggle('active', i === idx); });
+                if (counter) counter.textContent = (idx + 1) + ' / ' + total;
+            }
+
+            function startAuto() {
+                if (reducedMotion || timer) return;
+                timer = setInterval(function() { goTo(idx + 1); }, 4500);
+            }
+
+            function stopAuto() {
+                if (timer) { clearInterval(timer); timer = null; }
+            }
+
+            if (prevBtn) prevBtn.addEventListener('click', function() { stopAuto(); goTo(idx - 1); startAuto(); });
+            if (nextBtn) nextBtn.addEventListener('click', function() { stopAuto(); goTo(idx + 1); startAuto(); });
+            dots.forEach(function(dot) {
+                dot.addEventListener('click', function() {
+                    stopAuto();
+                    goTo(parseInt(dot.getAttribute('data-slide-to') || '0', 10));
+                    startAuto();
+                });
             });
+
+            carousel.addEventListener('mouseenter', stopAuto);
+            carousel.addEventListener('mouseleave', startAuto);
+            carousel.addEventListener('focusin', stopAuto);
+            carousel.addEventListener('focusout', startAuto);
+
+            var startX = 0;
+            track.addEventListener('touchstart', function(e) { startX = e.touches[0].clientX; }, { passive: true });
+            track.addEventListener('touchend', function(e) {
+                var diff = e.changedTouches[0].clientX - startX;
+                if (Math.abs(diff) > 40) {
+                    stopAuto();
+                    goTo(diff < 0 ? idx + 1 : idx - 1);
+                    startAuto();
+                }
+            }, { passive: true });
+
+            startAuto();
         }
-    });
+    }
 });
 </script>
 {% endblock %}

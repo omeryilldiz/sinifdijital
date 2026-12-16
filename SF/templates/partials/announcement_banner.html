@@ -1,49 +1,184 @@
-{% if site_banner %}
+{% set banners = site_banners if site_banners is defined and site_banners else ([site_banner] if site_banner else []) %}
+{% if banners %}
+<style>
+    .sd-site-banner {
+        max-width: 100%;
+        overflow: hidden;
+        background: #EFF6FF;
+        border-bottom: 1px solid #BFDBFE;
+        color: #00457C;
+    }
+    .sd-site-banner-inner {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .sd-site-banner-viewport {
+        height: 34px;
+        overflow: hidden;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .sd-site-banner-track {
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
+    }
+    .sd-site-banner-slide {
+        height: 34px;
+        flex: 0 0 34px;
+        width: 100%;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        overflow: hidden;
+        font-size: 0.86rem;
+    }
+    .sd-site-banner-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+    .sd-banner-close-btn {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background: transparent;
+        color: #00457C;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .sd-banner-close-btn:hover {
+        background: rgba(0, 69, 124, 0.08);
+    }
+    @media (max-width: 575.98px) {
+        .sd-site-banner-slide {
+            font-size: 0.8rem;
+            gap: 0.35rem;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .sd-site-banner-track { transition: none; }
+    }
+</style>
 <div id="sdSiteBanner"
      class="sd-site-banner d-none"
-     data-banner-id="{{ site_banner.id }}"
      role="region"
-     aria-label="Önemli Duyuru"
-     style="background: #EFF6FF; border-bottom: 1px solid #BFDBFE; color: #00457C;">
-    <div class="container-fluid py-2 px-3 d-flex align-items-center justify-content-between gap-2">
-        <div class="d-flex align-items-center gap-2 flex-wrap min-w-0" style="font-size: 0.88rem;">
-            <span class="badge rounded-pill" style="background: #00457C; color: #FFFFFF; font-size: 0.7rem;">Duyuru</span>
-            <span class="fw-semibold text-truncate">{{ site_banner.title }}</span>
-            {% if site_banner.cta_url %}
-            <a href="{{ site_banner.cta_url }}"
-               class="fw-bold text-decoration-none"
-               style="color: #00A5AD; white-space: nowrap;">
-                {{ site_banner.cta_text or 'İncele' }} <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
-            </a>
-            {% endif %}
+     aria-label="Önemli Duyurular">
+    <div class="container-fluid py-1 px-2 px-sm-3 d-flex align-items-center justify-content-between gap-2 sd-site-banner-inner">
+        <div class="sd-site-banner-viewport">
+            <div class="sd-site-banner-track" id="sdSiteBannerTrack">
+                {% for b in banners %}
+                <div class="sd-site-banner-slide" data-banner-id="{{ b.id }}">
+                    <span class="badge rounded-pill flex-shrink-0 d-none d-sm-inline-block" style="background: #00457C; color: #FFFFFF; font-size: 0.7rem;">Duyuru</span>
+                    <i class="bi bi-megaphone-fill flex-shrink-0 d-sm-none" style="color: #00457C; font-size: 0.82rem;" aria-hidden="true"></i>
+                    <span class="sd-site-banner-title">{{ b.title }}</span>
+                    {% if b.cta_url %}
+                    <a href="{{ b.cta_url }}"
+                       class="fw-bold text-decoration-none flex-shrink-0"
+                       style="color: #00A5AD; white-space: nowrap;">
+                        {{ b.cta_text or 'İncele' }} <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
         </div>
-        <button type="button"
-                id="sdBannerCloseBtn"
-                class="btn-close btn-sm flex-shrink-0"
-                aria-label="Duyuruyu kapat"
-                style="font-size: 0.72rem;"></button>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            <span id="sdBannerCounter" class="badge bg-white text-primary border d-none" style="font-size: 0.66rem; padding: 0.2em 0.45em;"></span>
+            <button type="button"
+                    id="sdBannerCloseBtn"
+                    class="sd-banner-close-btn"
+                    aria-label="Duyuruyu kapat">
+                <i class="bi bi-x-lg" style="font-size: 0.85rem;" aria-hidden="true"></i>
+            </button>
+        </div>
     </div>
 </div>
 <script>
 (function() {
     var banner = document.getElementById('sdSiteBanner');
-    if (!banner) return;
-    var bid = banner.getAttribute('data-banner-id');
-    var key = 'sd_dismissed_banner_' + bid;
-    try {
-        if (!localStorage.getItem(key)) {
-            banner.classList.remove('d-none');
+    var track = document.getElementById('sdSiteBannerTrack');
+    if (!banner || !track) return;
+
+    var allSlides = Array.from(track.querySelectorAll('.sd-site-banner-slide'));
+    allSlides.forEach(function(slide) {
+        var bid = slide.getAttribute('data-banner-id');
+        try {
+            if (localStorage.getItem('sd_dismissed_banner_' + bid)) {
+                slide.remove();
+            }
+        } catch (e) {}
+    });
+
+    var activeSlides = Array.from(track.querySelectorAll('.sd-site-banner-slide'));
+    if (!activeSlides.length) return;
+
+    banner.classList.remove('d-none');
+    var idx = 0;
+    var counter = document.getElementById('sdBannerCounter');
+    var closeBtn = document.getElementById('sdBannerCloseBtn');
+    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var timer = null;
+
+    function updateView() {
+        activeSlides = Array.from(track.querySelectorAll('.sd-site-banner-slide'));
+        if (!activeSlides.length) {
+            banner.classList.add('d-none');
+            if (timer) clearInterval(timer);
+            return;
         }
-        var closeBtn = document.getElementById('sdBannerCloseBtn');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', function() {
-                localStorage.setItem(key, '1');
-                banner.classList.add('d-none');
-            });
+        idx = idx % activeSlides.length;
+        track.style.transform = 'translateY(-' + (idx * 34) + 'px)';
+        if (counter) {
+            if (activeSlides.length > 1) {
+                counter.classList.remove('d-none');
+                counter.textContent = (idx + 1) + '/' + activeSlides.length;
+            } else {
+                counter.classList.add('d-none');
+            }
         }
-    } catch (e) {
-        banner.classList.remove('d-none');
     }
+
+    function startAuto() {
+        if (reducedMotion || activeSlides.length <= 1 || timer) return;
+        timer = setInterval(function() {
+            idx = (idx + 1) % activeSlides.length;
+            updateView();
+        }, 5000);
+    }
+
+    function stopAuto() {
+        if (timer) { clearInterval(timer); timer = null; }
+    }
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            var current = activeSlides[idx];
+            if (current) {
+                var bid = current.getAttribute('data-banner-id');
+                try { localStorage.setItem('sd_dismissed_banner_' + bid, '1'); } catch (e) {}
+                current.remove();
+            }
+            updateView();
+        });
+    }
+
+    banner.addEventListener('mouseenter', stopAuto);
+    banner.addEventListener('mouseleave', startAuto);
+    updateView();
+    startAuto();
 })();
 </script>
 {% endif %}

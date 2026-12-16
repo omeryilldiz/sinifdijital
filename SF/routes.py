@@ -3839,6 +3839,7 @@ def dashboard():
                 course_progress=[],
                 momentum={},
                 weak_topics=[],
+                pinned_announcements=[],
                 recent_announcements=[],
                 is_admin=True
             )
@@ -4060,17 +4061,20 @@ def dashboard():
         # ✅ Zaman bazlı istatistikler
         time_stats = stats_service.get_time_based_stats()
 
-        # ✅ Sınıfın için yeni eklenenler & duyurular (son 5)
+        # ✅ Sınıfın için yeni eklenenler & duyurular (sabitlenenler maks 3 + son 5 normal)
         try:
             user_sinif_ids = AnnouncementFeedService.resolve_sinif_ids_for_user(current_user)
-            recent_announcements = AnnouncementFeedService.get_feed(
+            all_feed = AnnouncementFeedService.get_feed(
                 sinif_ids=user_sinif_ids or None,
-                limit=5,
+                limit=8,
                 days=45,
                 user=current_user
             )
+            pinned_announcements = [i for i in all_feed if i.get('is_pinned')][:AnnouncementFeedService.MAX_PINNED]
+            recent_announcements = [i for i in all_feed if not i.get('is_pinned')][:5]
         except Exception as e:
             app.logger.error(f"Dashboard recent_announcements error: {str(e)}")
+            pinned_announcements = []
             recent_announcements = []
 
         # ✅ Template context
@@ -4089,6 +4093,7 @@ def dashboard():
             'course_progress': course_progress,  # ✅ Optimize edilmiş ders verileri
             'momentum': momentum,
             'weak_topics': weak_topics,
+            'pinned_announcements': pinned_announcements,
             'recent_announcements': recent_announcements,
             'is_admin': False
         }
@@ -9179,17 +9184,18 @@ def inject_footer_shortcuts():
 
 @app.context_processor
 def inject_announcements_context():
-    """Tüm HTML sayfalara aktif duyuru bandı ve okunmamış bildirim sayısını enjekte eder."""
+    """Tüm HTML sayfalara aktif duyuru bandı listesi ve okunmamış bildirim sayısını enjekte eder."""
     if request.endpoint == 'static' or request.path.startswith('/api/'):
-        return {'site_banner': None, 'unread_announcements_count': 0}
+        return {'site_banner': None, 'site_banners': [], 'unread_announcements_count': 0}
     try:
         user_obj = current_user if current_user.is_authenticated else None
-        banner = AnnouncementFeedService.get_active_banner(user=user_obj)
+        banners = AnnouncementFeedService.get_active_banners(user=user_obj, limit=3)
+        banner = banners[0] if banners else None
         unread = AnnouncementFeedService.get_unread_count(user_obj) if user_obj else 0
-        return {'site_banner': banner, 'unread_announcements_count': unread}
+        return {'site_banner': banner, 'site_banners': banners, 'unread_announcements_count': unread}
     except Exception as e:
         app.logger.debug(f"Announcements context skipped: {str(e)}")
-        return {'site_banner': None, 'unread_announcements_count': 0}
+        return {'site_banner': None, 'site_banners': [], 'unread_announcements_count': 0}
 
 
 @app.route('/yeni-eklenenler')
@@ -9210,10 +9216,14 @@ def yeni_eklenenler():
         days=90,
         user=current_user if current_user.is_authenticated else None
     )
+    pinned_items = [i for i in feed_items if i.get('is_pinned')][:AnnouncementFeedService.MAX_PINNED]
+    regular_items = [i for i in feed_items if not i.get('is_pinned')]
 
     return render_template(
         'yeni_eklenenler.html',
         feed_items=feed_items,
+        pinned_items=pinned_items,
+        regular_items=regular_items,
         siniflar=all_siniflar,
         selected_sinif=selected_sinif,
         selected_sinif_slug=sinif_slug,
@@ -9291,7 +9301,13 @@ def _parse_announcement_date(date_str):
 @admin_required
 def list_announcements():
     announcements = Announcement.query.order_by(Announcement.is_pinned.desc(), Announcement.created_at.desc()).all()
-    return render_template('admin/list_announcements.html', announcements=announcements)
+    pinned_count = AnnouncementFeedService.count_active_pinned()
+    return render_template(
+        'admin/list_announcements.html',
+        announcements=announcements,
+        pinned_count=pinned_count,
+        max_pinned=AnnouncementFeedService.MAX_PINNED
+    )
 
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/add', methods=['GET', 'POST'])
@@ -9299,7 +9315,17 @@ def list_announcements():
 def add_announcement():
     form = AnnouncementForm()
     _populate_announcement_scope_choices(form)
+    pinned_count = AnnouncementFeedService.count_active_pinned()
+    max_pinned = AnnouncementFeedService.MAX_PINNED
+
     if form.validate_on_submit():
+        if bool(form.is_active.data) and bool(form.is_pinned.data) and pinned_count >= max_pinned:
+            flash(
+                f'En fazla {max_pinned} aktif duyuru sabitlenebilir. Yeni bir duyuruyu sabitlemek için mevcut sabit duyurulardan birini kaldırın.',
+                'danger'
+            )
+            return render_template('admin/add_announcement.html', form=form, pinned_count=pinned_count, max_pinned=max_pinned)
+
         try:
             starts_at = _parse_announcement_date(form.starts_at.data)
             expires_at = _parse_announcement_date(form.expires_at.data)
@@ -9307,7 +9333,7 @@ def add_announcement():
                 expires_at = expires_at.replace(hour=23, minute=59, second=59)
         except ValueError:
             flash('Tarih formatı YYYY-AA-GG şeklinde olmalıdır.', 'danger')
-            return render_template('admin/add_announcement.html', form=form)
+            return render_template('admin/add_announcement.html', form=form, pinned_count=pinned_count, max_pinned=max_pinned)
 
         ann = Announcement(
             title=form.title.data.strip(),
@@ -9326,7 +9352,7 @@ def add_announcement():
         db.session.commit()
         flash('Duyuru başarıyla oluşturuldu!', 'success')
         return redirect(url_for('list_announcements'))
-    return render_template('admin/add_announcement.html', form=form)
+    return render_template('admin/add_announcement.html', form=form, pinned_count=pinned_count, max_pinned=max_pinned)
 
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/<int:ann_id>/edit', methods=['GET', 'POST'])
@@ -9335,12 +9361,22 @@ def edit_announcement(ann_id):
     ann = Announcement.query.get_or_404(ann_id)
     form = AnnouncementForm(obj=ann)
     _populate_announcement_scope_choices(form)
+    pinned_count = AnnouncementFeedService.count_active_pinned()
+    max_pinned = AnnouncementFeedService.MAX_PINNED
 
     if request.method == 'GET':
         form.starts_at.data = ann.starts_at.strftime('%Y-%m-%d') if ann.starts_at else ''
         form.expires_at.data = ann.expires_at.strftime('%Y-%m-%d') if ann.expires_at else ''
 
     if form.validate_on_submit():
+        other_pinned = AnnouncementFeedService.count_active_pinned(exclude_id=ann.id)
+        if bool(form.is_active.data) and bool(form.is_pinned.data) and other_pinned >= max_pinned:
+            flash(
+                f'En fazla {max_pinned} aktif duyuru sabitlenebilir. Yeni bir duyuruyu sabitlemek için mevcut sabit duyurulardan birini kaldırın.',
+                'danger'
+            )
+            return render_template('admin/edit_announcement.html', form=form, ann=ann, pinned_count=pinned_count, max_pinned=max_pinned)
+
         try:
             starts_at = _parse_announcement_date(form.starts_at.data)
             expires_at = _parse_announcement_date(form.expires_at.data)
@@ -9348,7 +9384,7 @@ def edit_announcement(ann_id):
                 expires_at = expires_at.replace(hour=23, minute=59, second=59)
         except ValueError:
             flash('Tarih formatı YYYY-AA-GG şeklinde olmalıdır.', 'danger')
-            return render_template('admin/edit_announcement.html', form=form, ann=ann)
+            return render_template('admin/edit_announcement.html', form=form, ann=ann, pinned_count=pinned_count, max_pinned=max_pinned)
 
         ann.title = form.title.data.strip()
         ann.summary = (form.summary.data or '').strip() or None
@@ -9365,14 +9401,20 @@ def edit_announcement(ann_id):
         flash('Duyuru güncellendi!', 'success')
         return redirect(url_for('list_announcements'))
 
-    return render_template('admin/edit_announcement.html', form=form, ann=ann)
+    return render_template('admin/edit_announcement.html', form=form, ann=ann, pinned_count=pinned_count, max_pinned=max_pinned)
 
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/announcement/<int:ann_id>/toggle', methods=['POST'])
 @admin_required
 def toggle_announcement(ann_id):
     ann = Announcement.query.get_or_404(ann_id)
-    ann.is_active = not bool(ann.is_active)
+    will_activate = not bool(ann.is_active)
+    ann.is_active = will_activate
+    if will_activate and ann.is_pinned and AnnouncementFeedService.count_active_pinned(exclude_id=ann.id) >= AnnouncementFeedService.MAX_PINNED:
+        ann.is_pinned = False
+        db.session.commit()
+        flash('3 sabit duyuru sınırına ulaşıldığı için bu duyurunun sabitlemesi kaldırılarak aktif edildi.', 'warning')
+        return redirect(url_for('list_announcements'))
     db.session.commit()
     flash(f"Duyuru {'aktif' if ann.is_active else 'pasif'} hale getirildi.", 'success')
     return redirect(url_for('list_announcements'))

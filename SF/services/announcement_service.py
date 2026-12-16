@@ -43,6 +43,8 @@ def _normalize_class_key(class_no):
 class AnnouncementFeedService:
     """Editöryel duyurular ile gruplanmış yeni içerikleri birleştiren fan-out-on-read servisi."""
 
+    MAX_PINNED = 3
+
     CATEGORY_META = {
         'duyuru': {'label': 'Duyuru', 'badge_class': 'sd-badge-navy', 'icon': 'bi-megaphone'},
         'sinav': {'label': 'Sınav', 'badge_class': 'sd-badge-amber', 'icon': 'bi-calendar-event'},
@@ -154,27 +156,44 @@ class AnnouncementFeedService:
             return False
         return True
 
+    @staticmethod
+    def count_active_pinned(exclude_id=None):
+        """Aktif ve sabitlenmiş duyuru sayısını döndürür."""
+        q = Announcement.query.filter(Announcement.is_active.is_(True), Announcement.is_pinned.is_(True))
+        if exclude_id is not None:
+            q = q.filter(Announcement.id != int(exclude_id))
+        return q.count()
+
     @classmethod
-    def get_active_banner(cls, user=None):
-        """Aktif, banner işaretli ve kullanıcı kapsamına uyan en güncel tek duyuruyu döndürür."""
+    def get_active_banners(cls, user=None, limit=3):
+        """Aktif, banner işaretli ve kullanıcı kapsamına uyan en güncel duyuruları (maks 3) döndürür."""
         now = datetime.utcnow()
         candidates = (
             Announcement.query
             .filter(Announcement.is_active.is_(True), Announcement.show_banner.is_(True))
             .order_by(Announcement.is_pinned.desc(), Announcement.created_at.desc())
-            .limit(10)
+            .limit(12)
             .all()
         )
+        matched = []
         for ann in candidates:
             if not cls._is_within_schedule(ann, now):
                 continue
             if user and getattr(user, 'is_authenticated', False):
                 if cls.matches_announcement_scope(ann, user=user):
-                    return ann
+                    matched.append(ann)
             else:
                 if (ann.target_scope or 'all') == 'all':
-                    return ann
-        return None
+                    matched.append(ann)
+            if len(matched) >= limit:
+                break
+        return matched
+
+    @classmethod
+    def get_active_banner(cls, user=None):
+        """Geriye dönük uyumluluk için en güncel tek aktif banner duyurusunu döndürür."""
+        banners = cls.get_active_banners(user=user, limit=1)
+        return banners[0] if banners else None
 
     @classmethod
     def get_feed(cls, sinif_id=None, sinif_ids=None, item_type=None, limit=30, days=60, user=None):
@@ -428,6 +447,14 @@ class AnnouncementFeedService:
                     'is_new': dt >= new_cutoff,
                 })
 
+        items.sort(key=lambda x: (1 if x['is_pinned'] else 0, x['created_at']), reverse=True)
+        pinned_count = 0
+        for item in items:
+            if item['is_pinned']:
+                if pinned_count < cls.MAX_PINNED:
+                    pinned_count += 1
+                else:
+                    item['is_pinned'] = False
         items.sort(key=lambda x: (1 if x['is_pinned'] else 0, x['created_at']), reverse=True)
         return items[:limit]
 

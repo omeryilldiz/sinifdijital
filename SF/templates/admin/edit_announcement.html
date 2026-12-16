@@ -71,6 +71,9 @@
                     <div class="form-check">
                         {{ form.is_pinned(class="form-check-input") }}
                         {{ form.is_pinned.label(class="form-check-label fw-semibold") }}
+                        <small class="text-muted d-block">
+                            En fazla {{ max_pinned|default(3) }} aktif duyuru sabitlenebilir (Mevcut: {{ pinned_count|default(0) }}/{{ max_pinned|default(3) }}).
+                        </small>
                     </div>
                     <div class="form-check">
                         {{ form.is_active(class="form-check-input") }}

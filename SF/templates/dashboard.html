@@ -283,6 +283,85 @@
             flex: 1;
         }
     }
+
+    .sd-dash-pin-slider {
+        background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 100%);
+        border: 1px solid #FDE68A;
+        border-radius: 12px;
+        overflow: hidden;
+        margin-bottom: 0.9rem;
+    }
+
+    .sd-dash-pin-track {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .sd-dash-pin-slide {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 0.75rem 0.95rem;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        color: var(--sd-text);
+        opacity: 0;
+        transform: translateY(100%);
+        pointer-events: none;
+        transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+
+    .sd-dash-pin-slide.is-active {
+        position: relative;
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+        z-index: 2;
+    }
+
+    .sd-dash-pin-slide.is-leaving {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        opacity: 0;
+        transform: translateY(-100%);
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .sd-dash-pin-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.4rem 0.85rem;
+        border-bottom: 1px solid #FDE68A;
+        background: rgba(254, 243, 199, 0.4);
+    }
+
+    .sd-dash-pin-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        border: 0;
+        padding: 0;
+        background: #FCD34D;
+        cursor: pointer;
+        transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .sd-dash-pin-dot.active {
+        width: 16px;
+        background: #B45309;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sd-dash-pin-slide { transition: none; }
+    }
 </style>
 {% endblock %}
 
@@ -812,6 +891,49 @@
                     </a>
                 </div>
                 <div class="card-body">
+                    {% if pinned_announcements %}
+                    <div class="sd-dash-pin-slider" id="sdDashPinSlider">
+                        <div class="sd-dash-pin-controls">
+                            <span class="small fw-bold" style="color: #92400E; font-size: 0.76rem;">
+                                <i class="bi bi-pin-angle-fill text-warning me-1"></i>Sabit Duyurular
+                            </span>
+                            {% if pinned_announcements|length > 1 %}
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    {% for p in pinned_announcements %}
+                                    <button type="button" class="sd-dash-pin-dot {% if loop.first %}active{% endif %}" data-slide-to="{{ loop.index0 }}" aria-label="Sabit {{ loop.index }}"></button>
+                                    {% endfor %}
+                                </div>
+                                <button type="button" class="btn btn-sm py-0 px-1 border-0 text-dark" id="sdDashPinPrev" aria-label="Önceki">
+                                    <i class="bi bi-chevron-up"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm py-0 px-1 border-0 text-dark" id="sdDashPinNext" aria-label="Sonraki">
+                                    <i class="bi bi-chevron-down"></i>
+                                </button>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div style="overflow: hidden;">
+                            <div class="sd-dash-pin-track" id="sdDashPinTrack">
+                                {% for p in pinned_announcements %}
+                                <a href="{{ p.url }}" class="sd-dash-pin-slide {% if loop.first %}is-active{% endif %}">
+                                    <div class="min-w-0">
+                                        <div class="d-flex align-items-center gap-2 mb-1">
+                                            <span class="badge rounded-pill bg-warning text-dark" style="font-size: 0.66rem;">Sabit</span>
+                                            <small style="color: var(--sd-muted); font-size: 0.72rem;">{{ p.date_str }}</small>
+                                        </div>
+                                        <div class="fw-semibold" style="font-size: 0.9rem; color: var(--sd-text);">{{ p.title }}</div>
+                                    </div>
+                                    <span class="small fw-semibold flex-shrink-0" style="color: #B45309;">
+                                        {{ p.cta_text }} <i class="bi bi-chevron-right"></i>
+                                    </span>
+                                </a>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     {% if recent_announcements %}
                     <div class="d-flex flex-column gap-2">
                         {% for item in recent_announcements %}
@@ -843,7 +965,7 @@
                         </a>
                         {% endfor %}
                     </div>
-                    {% else %}
+                    {% elif not pinned_announcements %}
                     <div class="text-center py-3">
                         <p class="mb-2 small" style="color: var(--sd-muted);">Sınıfın için yakın zamanda eklenen yeni paylaşım bulunmuyor.</p>
                         <a href="{{ url_for('yeni_eklenenler') }}" class="btn sd-btn-outline-navy btn-sm">Tüm Paylaşımlara Bak</a>
@@ -867,4 +989,62 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var slider = document.getElementById('sdDashPinSlider');
+    var track = document.getElementById('sdDashPinTrack');
+    if (!slider || !track) return;
+    var slides = track.querySelectorAll('.sd-dash-pin-slide');
+    var total = slides.length;
+    if (total <= 1) return;
+
+    var idx = 0;
+    var dots = slider.querySelectorAll('.sd-dash-pin-dot');
+    var prevBtn = document.getElementById('sdDashPinPrev');
+    var nextBtn = document.getElementById('sdDashPinNext');
+    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var timer = null;
+
+    function goTo(newIdx) {
+        var nextIdx = (newIdx + total) % total;
+        if (nextIdx === idx) return;
+        var prevSlide = slides[idx];
+        var nextSlide = slides[nextIdx];
+        prevSlide.classList.remove('is-active');
+        prevSlide.classList.add('is-leaving');
+        setTimeout(function() { prevSlide.classList.remove('is-leaving'); }, 560);
+        nextSlide.classList.remove('is-leaving');
+        nextSlide.classList.add('is-active');
+        idx = nextIdx;
+        dots.forEach(function(d, i) { d.classList.toggle('active', i === idx); });
+    }
+
+    function startAuto() {
+        if (reducedMotion || timer) return;
+        timer = setInterval(function() { goTo(idx + 1); }, 4500);
+    }
+
+    function stopAuto() {
+        if (timer) { clearInterval(timer); timer = null; }
+    }
+
+    if (prevBtn) prevBtn.addEventListener('click', function() { stopAuto(); goTo(idx - 1); startAuto(); });
+    if (nextBtn) nextBtn.addEventListener('click', function() { stopAuto(); goTo(idx + 1); startAuto(); });
+    dots.forEach(function(dot) {
+        dot.addEventListener('click', function() {
+            stopAuto();
+            goTo(parseInt(dot.getAttribute('data-slide-to') || '0', 10));
+            startAuto();
+        });
+    });
+
+    slider.addEventListener('mouseenter', stopAuto);
+    slider.addEventListener('mouseleave', startAuto);
+    startAuto();
+});
+</script>
 {% endblock %}
