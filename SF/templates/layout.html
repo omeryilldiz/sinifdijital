@@ -436,80 +436,47 @@
     align-items: center !important;
     overflow: hidden !important;
     margin: 0 auto;
+    width: 100%;
+    max-width: 728px;
+    min-height: 90px;
 }
 
-/* Masaüstü: 728x90 Leaderboard */
+.header-ad-container .ad-container,
+.footer-ad-container .ad-container,
+.header-ad-container .adsbygoogle,
+.footer-ad-container .adsbygoogle {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Masaüstü ve Tablet: Maksimum 728x90 esnek genişlik */
 @media (min-width: 768px) {
     .header-ad-container,
     .footer-ad-container {
-        width: 728px !important;
-        min-width: 728px !important;
+        width: 100% !important;
         max-width: 728px !important;
-        height: 90px !important;
         min-height: 90px !important;
-        max-height: 90px !important;
-    }
-    
-    .header-ad-container .ad-container,
-    .footer-ad-container .ad-container,
-    .header-ad-container .adsbygoogle,
-    .footer-ad-container .adsbygoogle {
-        width: 728px !important;
-        min-width: 728px !important;
-        max-width: 728px !important;
-        height: 90px !important;
-        min-height: 90px !important;
-        max-height: 90px !important;
     }
 }
 
-/* Tablet/Mobil: 320x100 */
+/* Mobil (320px - 767px): Ekran boyutuna göre ortalı esnek alan */
 @media (max-width: 767.98px) {
     .header-ad-container,
     .footer-ad-container {
-        width: 320px !important;
-        min-width: 320px !important;
-        max-width: 320px !important;
-        height: 100px !important;
+        width: 100% !important;
+        max-width: 336px !important;
         min-height: 100px !important;
-        max-height: 100px !important;
-    }
-    
-    .header-ad-container .ad-container,
-    .footer-ad-container .ad-container,
-    .header-ad-container .adsbygoogle,
-    .footer-ad-container .adsbygoogle {
-        width: 320px !important;
-        min-width: 320px !important;
-        max-width: 320px !important;
-        height: 100px !important;
-        min-height: 100px !important;
-        max-height: 100px !important;
+        padding: 0 8px;
     }
 }
 
-/* Çok dar ekranlar: 300x50 */
+/* Çok dar ekranlar (<= 350px) */
 @media (max-width: 350px) {
     .header-ad-container,
     .footer-ad-container {
-        width: 300px !important;
-        min-width: 300px !important;
-        max-width: 300px !important;
-        height: 50px !important;
-        min-height: 50px !important;
-        max-height: 50px !important;
-    }
-    
-    .header-ad-container .ad-container,
-    .footer-ad-container .ad-container,
-    .header-ad-container .adsbygoogle,
-    .footer-ad-container .adsbygoogle {
-        width: 300px !important;
-        min-width: 300px !important;
-        max-width: 300px !important;
-        height: 50px !important;
-        min-height: 50px !important;
-        max-height: 50px !important;
+        max-width: 100% !important;
+        min-height: 60px !important;
+        padding: 0 4px;
     }
 }
     </style>
@@ -611,15 +578,15 @@
         {% include 'partials/announcement_banner.html' %}
         
         <!-- HEADER REKLAM ALANI -->
-        {% if request.endpoint and request.endpoint in ['icerik', 'soru_coz', 'dashboard', 'sinif', 'ders'] %}
+        {% if request.endpoint and request.endpoint in ['icerik', 'soru_filtre', 'tekil_soru', 'sinif', 'ders'] %}
         <div class="header-ad-wrapper">
             <div class="header-ad-container">
                 <ins class="adsbygoogle"
-                     style="display:block; width:100%; height:90px;"
+                     style="display:block; width:100%; min-height:90px;"
                      data-ad-client="ca-pub-7728832097527782"
                      data-ad-slot="4783550243"
                      data-ad-format="horizontal"
-                     data-full-width-responsive="false"></ins>
+                     data-full-width-responsive="true"></ins>
             </div>
         </div>
         {% endif %}
@@ -785,15 +752,15 @@
     {% endblock %}
 
     <!-- FOOTER REKLAM ALANI -->
-    {% if request.endpoint and request.endpoint in ['icerik', 'soru_coz', 'dashboard', 'sinif', 'ders'] %}
+    {% if request.endpoint and request.endpoint in ['icerik', 'soru_filtre', 'tekil_soru', 'sinif', 'ders'] %}
     <div class="footer-ad-wrapper">
         <div class="footer-ad-container">
             <ins class="adsbygoogle"
-                 style="display:block; width:100%; height:90px;"
+                 style="display:block; width:100%; min-height:90px;"
                  data-ad-client="ca-pub-7728832097527782"
                  data-ad-slot="8389405726"
                  data-ad-format="horizontal"
-                 data-full-width-responsive="false"></ins>
+                 data-full-width-responsive="true"></ins>
         </div>
     </div>
     {% endif %}
@@ -1195,7 +1162,7 @@
                     return parsed;
                 }
             } catch (e) {
-                console.log('[Cookie] Parse error:', e);
+                return null;
             }
             return null;
         }
@@ -1235,7 +1202,7 @@
                 
                 var ads = document.querySelectorAll('.adsbygoogle');
                 ads.forEach(function(ad) {
-                    if (!ad.getAttribute('data-adsbygoogle-status')) {
+                    if (!ad.getAttribute('data-adsbygoogle-status') && ad.offsetWidth > 0) {
                         try {
                             (window.adsbygoogle = window.adsbygoogle || []).push({});
                         } catch (e) {}
@@ -1267,12 +1234,6 @@
             } else {
                 loadGoogleAds(false);
             }
-
-            console.log('[Cookie] Consent uygulandı:', {
-                advertising: consent.advertising,
-                analytics: consent.analytics,
-                functional: consent.functional
-            });
         }
 
         // Banner'ı göster
@@ -1411,8 +1372,6 @@
                 showBanner();
                 loadGoogleAds(false); // Consent olmadan kişiselsiz reklam yükle
             }
-
-            console.log('[Cookie] Sistem başlatıldı');
         }
 
         // Global erişim için (footer linki için gerekli)
