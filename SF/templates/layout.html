@@ -70,7 +70,8 @@
     <meta name="theme-color" content="#00457C">
     <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
-    
+    {% block head %}{% endblock %}
+
     {% block styles %}
     <style>
         :root {

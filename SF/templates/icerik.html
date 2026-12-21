@@ -39,6 +39,26 @@
       "educationalLevel": "{{ seo_meta.sinif_label if seo_meta and seo_meta.sinif_label else (sinif.sinif ~ '. Sınıf') }}",
       "about": "{{ ders.ders_adi }}"
     }
+    {% for v in ((videolar or []) + (shorts_videolar or [])) %}
+    {% if v.embed_url and v.thumbnail_url %}
+    ,{
+      "@type": "VideoObject",
+      "name": {{ (v.video_title or (icerik.baslik ~ (' — Kısa Video (Shorts)' if v.is_short else ' — Ders Videosu'))) | tojson }},
+      "description": {{ ((seo_meta.description if seo_meta else description_snippet) or (icerik.baslik ~ ' — ' ~ ders.ders_adi ~ ' ders videosu.')) | tojson }},
+      "thumbnailUrl": {{ v.thumbnail_url | tojson }},
+      "uploadDate": {{ ((v.eklenme_tarihi or icerik.created_at).strftime('%Y-%m-%dT%H:%M:%SZ') if (v.eklenme_tarihi or icerik.created_at) else '2026-01-01T00:00:00Z') | tojson }},
+      "embedUrl": {{ v.embed_url | tojson }},
+      "contentUrl": {{ v.video_url | tojson }},
+      "inLanguage": "tr",
+      "isFamilyFriendly": true,
+      "publisher": {
+        "@type": "Organization",
+        "name": "Sınıf Dijital",
+        "url": {{ canonical_base_url() | tojson }}
+      }
+    }
+    {% endif %}
+    {% endfor %}
   ]
 }
 </script>

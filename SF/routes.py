@@ -9204,7 +9204,7 @@ def yeni_eklenenler():
     sinif_slug = (request.args.get('sinif') or 'all').strip()
     tur = (request.args.get('tur') or 'all').strip()
 
-    all_siniflar = Sinif.query.order_by(Sinif.id.asc()).all()
+    all_siniflar = get_ordered_siniflar()
     selected_sinif = None
     if sinif_slug != 'all':
         selected_sinif = Sinif.query.filter_by(slug=sinif_slug).first()
@@ -9286,7 +9286,7 @@ def _populate_announcement_scope_choices(form):
         ('lgs', 'LGS Grubu'),
         ('yks', 'YKS (TYT-AYT) Grubu'),
     ]
-    sinif_choices = [(f'sinif:{s.id}', f'Sadece {s.sinif}') for s in Sinif.query.order_by(Sinif.id.asc()).all()]
+    sinif_choices = [(f'sinif:{s.id}', f'Sadece {s.sinif}') for s in get_ordered_siniflar()]
     form.target_scope.choices = base_choices + sinif_choices
 
 
