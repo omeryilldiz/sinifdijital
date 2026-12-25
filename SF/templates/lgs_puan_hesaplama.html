@@ -1,0 +1,578 @@
+{% extends "layout.html" %}
+
+{% block meta_description %}2025 ve 2024 MEB katsayılarına göre güncel LGS puan hesaplama robotu. 3 yanlış 1 doğru kuralıyla anlık LGS net ve tahmini puanınızı hemen hesaplayın.{% endblock %}
+{% block og_title %}LGS Puan Hesaplama Robotu (2025) - Sınıf Dijital{% endblock %}
+{% block og_description %}Türkçe, Matematik, Fen, İnkılap, Din ve Yabancı Dil netlerinizi girerek 2025 MEB katsayılarına göre tahmini LGS puanınızı anında görün.{% endblock %}
+{% block twitter_title %}LGS Puan Hesaplama Robotu (2025) - Sınıf Dijital{% endblock %}
+{% block twitter_description %}3 yanlış 1 doğru kuralıyla anlık LGS net ve puan hesaplama aracı.{% endblock %}
+
+{% block head %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "LGS Puan Hesaplama Robotu",
+  "url": "{{ canonical_base_url() }}/lgs-puan-hesaplama",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Web",
+  "inLanguage": "tr",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "TRY"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Sınıf Dijital",
+    "url": "{{ canonical_base_url() }}"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "LGS puan hesaplamasında kaç yanlış 1 doğruyu götürür?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "MEB LGS kurallarına göre her testte 3 yanlış cevap 1 doğru cevabı götürür. Net sayısı Doğru − (Yanlış ÷ 3) formülüyle hesaplanır."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "LGS'de hangi derslerin katsayısı daha yüksektir?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Türkçe, Matematik ve Fen Bilimleri derslerinin ağırlık katsayısı 4'tür. T.C. İnkılap Tarihi, Din Kültürü ve Yabancı Dil derslerinin ağırlık katsayısı ise 1'dir."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Burada hesaplanan LGS puanı kesin sonuç mudur?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Hayır. Resmi LGS puanı sınava giren tüm öğrencilerin standart sapma ve ortalama değerlerine göre belirlenir. Bu araç son MEB sınav katsayılarını baz alarak gerçeğe en yakın tahmini sonucu üretir."
+      }
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .sd-calc-page {
+        background: #F8FAFC;
+        min-height: calc(100vh - var(--top-offset));
+        padding: 24px 0 48px;
+    }
+
+    .sd-calc-header-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .sd-calc-title {
+        color: #0F172A;
+        font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        margin-bottom: 8px;
+    }
+
+    .sd-calc-subtitle {
+        color: #475569;
+        font-size: 0.95rem;
+        line-height: 1.6;
+        margin-bottom: 0;
+    }
+
+    .sd-calc-switcher {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: #F1F5F9;
+        padding: 5px;
+        border-radius: 10px;
+        border: 1px solid #E2E8F0;
+    }
+
+    .sd-calc-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #334155;
+        text-decoration: none;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sd-calc-tab:hover {
+        color: #00457C;
+        background: rgba(255, 255, 255, 0.7);
+    }
+
+    .sd-calc-tab.active {
+        background: #00457C;
+        color: #FFFFFF;
+    }
+
+    .sd-calc-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .sd-calc-card-head {
+        background: #F8FAFC;
+        border-bottom: 1px solid #E2E8F0;
+        padding: 14px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .sd-calc-card-title {
+        color: #0F172A;
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .sd-calc-badge {
+        background: #EFF6FF;
+        color: #00457C;
+        border: 1px solid #DBEAFE;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .sd-subject-row {
+        padding: 14px 20px;
+        border-bottom: 1px solid #F1F5F9;
+        transition: background-color 0.15s ease;
+    }
+
+    .sd-subject-row:last-child {
+        border-bottom: 0;
+    }
+
+    .sd-subject-row.sd-row-invalid {
+        background: #FEF2F2;
+    }
+
+    .sd-subject-name {
+        color: #0F172A;
+        font-weight: 600;
+        font-size: 0.94rem;
+    }
+
+    .sd-subject-meta {
+        color: #64748B;
+        font-size: 0.78rem;
+    }
+
+    .sd-calc-input {
+        min-height: 44px;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        font-weight: 600;
+        color: #0F172A;
+        text-align: center;
+    }
+
+    .sd-calc-input:focus {
+        border-color: #00A5AD;
+        box-shadow: 0 0 0 0.22rem rgba(0, 165, 173, 0.22);
+    }
+
+    .sd-net-pill {
+        display: inline-block;
+        min-width: 78px;
+        text-align: center;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #F1F5F9;
+        color: #00457C;
+        font-weight: 700;
+        font-size: 0.85rem;
+    }
+
+    .sd-result-sticky {
+        position: sticky;
+        top: 126px;
+    }
+
+    .sd-score-hero {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        padding: 18px;
+        text-align: center;
+    }
+
+    .sd-score-label {
+        color: #64748B;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .sd-score-value {
+        color: #00457C;
+        font-size: 2.25rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        margin: 4px 0;
+    }
+
+    .sd-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .sd-stat-box {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 10px 12px;
+    }
+
+    .sd-stat-box-label {
+        color: #64748B;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .sd-stat-box-val {
+        color: #0F172A;
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    .sd-rec-item {
+        display: block;
+        padding: 10px 12px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        background: #FFFFFF;
+        color: #0F172A;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .sd-rec-item:hover {
+        border-color: #00A5AD;
+        background: #ECFEFF;
+        color: #00457C;
+    }
+
+    .sd-rec-title {
+        font-size: 0.84rem;
+    }
+
+    .sd-rec-sub {
+        font-size: 0.76rem;
+        color: #00457C;
+    }
+
+    .sd-mobile-summary-bar {
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-left: 4px solid #00457C;
+        border-radius: 12px;
+        padding: 12px 16px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    .sd-editorial-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 24px;
+    }
+
+    .sd-editorial-card h2 {
+        color: #0F172A;
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 12px;
+    }
+
+    .sd-editorial-card h3 {
+        color: #00457C;
+        font-size: 1.02rem;
+        font-weight: 700;
+        margin-top: 18px;
+        margin-bottom: 8px;
+    }
+
+    .sd-editorial-card p,
+    .sd-editorial-card li {
+        color: #334155;
+        font-size: 0.94rem;
+        line-height: 1.65;
+    }
+
+    @media (max-width: 767.98px) {
+        .sd-calc-page {
+            padding: 16px 0 36px;
+        }
+        .sd-calc-header-card,
+        .sd-editorial-card {
+            padding: 16px;
+        }
+        .sd-subject-row {
+            padding: 12px 14px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sd-calc-page" id="sdExamCalcRoot" data-exam-type="lgs">
+    <div class="container">
+        <nav aria-label="Breadcrumb" class="mb-3">
+            <ol class="breadcrumb small mb-0">
+                <li class="breadcrumb-item"><a href="{{ url_for('home') }}" class="text-decoration-none">Ana Sayfa</a></li>
+                <li class="breadcrumb-item active" aria-current="page">LGS Puan Hesaplama</li>
+            </ol>
+        </nav>
+
+        <div class="sd-calc-header-card mb-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <h1 class="sd-calc-title">LGS Puan Hesaplama Robotu</h1>
+                    <p class="sd-calc-subtitle">
+                        8. sınıf LGS deneme veya sınav sonuçlarınızı girerek <strong>3 yanlış 1 doğru</strong> kuralına göre netlerinizi ve tahmini yerleştirme puanınızı anında hesaplayın.
+                    </p>
+                </div>
+                <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 flex-shrink-0">
+                    <div class="sd-calc-switcher" role="navigation" aria-label="Sınav türü seçimi">
+                        <a href="{{ url_for('lgs_puan_hesaplama') }}" class="sd-calc-tab active">LGS Puan Hesapla</a>
+                        <a href="{{ url_for('yks_puan_hesaplama') }}" class="sd-calc-tab">TYT – AYT (YKS)</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobil Anlık Özet Çubuğu -->
+        <div class="d-lg-none mb-3">
+            <div class="sd-mobile-summary-bar d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold">Tahmini LGS Puanı</div>
+                    <div class="fs-4 fw-bold" style="color: #00457C;" id="sdLgsScoreMobile">—</div>
+                </div>
+                <div class="text-end">
+                    <div class="small text-muted fw-semibold">Toplam Net</div>
+                    <div class="fw-bold" style="color: #0F172A;" id="sdLgsNetMobile">0,00 Net</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="sd-calc-card mb-4">
+                    <div class="sd-calc-card-head flex-wrap">
+                        <div class="d-flex align-items-center gap-2">
+                            <h2 class="sd-calc-card-title">LGS Ders Netleri (90 Soru)</h2>
+                            <span class="sd-calc-badge">3 Yanlış = 1 Doğru</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="sdExamYear" class="small fw-semibold text-muted mb-0">Katsayı Yılı:</label>
+                            <select id="sdExamYear" class="form-select form-select-sm" style="width: auto; min-height: 38px;">
+                                {% for y_key, y_val in exam_config.years.items() %}
+                                <option value="{{ y_key }}" {% if y_key == exam_config.default_year %}selected{% endif %}>{{ y_val.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="px-3 py-2 border-bottom d-none d-md-grid" style="background: #F8FAFC; grid-template-columns: 1.5fr 1fr 1fr 100px; gap: 12px;">
+                        <div class="small fw-semibold text-muted">Ders</div>
+                        <div class="small fw-semibold text-muted text-center">Doğru</div>
+                        <div class="small fw-semibold text-muted text-center">Yanlış</div>
+                        <div class="small fw-semibold text-muted text-center">Net</div>
+                    </div>
+
+                    {% for subj in exam_config.subjects %}
+                    <div class="sd-subject-row" data-subject-row="{{ subj.key }}" data-max-q="{{ subj.max_q }}">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-12 col-md-5">
+                                <div class="sd-subject-name">{{ subj.label }}</div>
+                                <div class="sd-subject-meta">{{ subj.group }} · {{ subj.max_q }} Soru · Katsayı {{ subj.weight }}</div>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label small text-muted d-md-none mb-1" for="lgs_{{ subj.key }}_d">Doğru</label>
+                                <input type="number"
+                                       inputmode="numeric"
+                                       min="0"
+                                       max="{{ subj.max_q }}"
+                                       step="1"
+                                       id="lgs_{{ subj.key }}_d"
+                                       data-field="d"
+                                       class="form-control sd-calc-input"
+                                       placeholder="0"
+                                       aria-label="{{ subj.label }} Doğru Sayısı">
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label small text-muted d-md-none mb-1" for="lgs_{{ subj.key }}_y">Yanlış</label>
+                                <input type="number"
+                                       inputmode="numeric"
+                                       min="0"
+                                       max="{{ subj.max_q }}"
+                                       step="1"
+                                       id="lgs_{{ subj.key }}_y"
+                                       data-field="y"
+                                       class="form-control sd-calc-input"
+                                       placeholder="0"
+                                       aria-label="{{ subj.label }} Yanlış Sayısı">
+                            </div>
+                            <div class="col-4 col-md-3 text-end text-md-center">
+                                <div class="small text-muted d-md-none mb-1">Net</div>
+                                <span class="sd-net-pill" data-net-badge>0,00 Net</span>
+                            </div>
+                        </div>
+                        <div class="small text-danger mt-1 d-none" data-row-warning></div>
+                    </div>
+                    {% endfor %}
+
+                    <div class="p-3 border-top d-flex justify-content-between align-items-center" style="background: #F8FAFC;">
+                        <span class="small text-muted">Değerleri girdikçe puanınız otomatik güncellenir.</span>
+                        <button type="button" id="sdCalcResetBtn" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Temizle
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Editoryal Rehber & SSS -->
+                <article class="sd-editorial-card">
+                    <h2>LGS Puanı Nasıl Hesaplanır?</h2>
+                    <p>
+                        Liselere Geçiş Sistemi (LGS) merkezi sınavında puan, sözel ve sayısal bölümlerdeki 6 alt testin ağırlıklı standart puanlarının toplanmasıyla 100 ile 500 arasında belirlenir.
+                        Her alt testte ham puan hesaplanırken <strong>Doğru − (Yanlış ÷ 3)</strong> formülü uygulanır; yani her 3 yanlış cevap 1 doğru cevabı götürür.
+                    </p>
+
+                    <h3>Ders Katsayıları ve Soru Dağılımı</h3>
+                    <ul>
+                        <li><strong>4 Katsayılı Dersler:</strong> Türkçe (20 soru), Matematik (20 soru), Fen Bilimleri (20 soru).</li>
+                        <li><strong>1 Katsayılı Dersler:</strong> T.C. İnkılap Tarihi ve Atatürkçülük (10 soru), Din Kültürü ve Ahlak Bilgisi (10 soru), Yabancı Dil (10 soru).</li>
+                    </ul>
+
+                    <h3 class="mt-4 mb-3">Sık Sorulan Sorular</h3>
+                    <div class="accordion" id="lgsFaqAccordion">
+                        <div class="accordion-item">
+                            <h4 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#lgsFaq1">
+                                    LGS'de boş bırakılan sorular puanı etkiler mi?
+                                </button>
+                            </h4>
+                            <div id="lgsFaq1" class="accordion-collapse collapse" data-bs-parent="#lgsFaqAccordion">
+                                <div class="accordion-body small text-secondary">
+                                    Hayır. Boş bırakılan sorular ne doğru sayısını artırır ne de yanlış cezası oluşturur. Sadece yanlış işaretlenen her 3 soru 1 doğruyu eksiltir.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h4 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#lgsFaq2">
+                                    Okul başarı puanı (OBP) LGS puanına eklenir mi?
+                                </button>
+                            </h4>
+                            <div id="lgsFaq2" class="accordion-collapse collapse" data-bs-parent="#lgsFaqAccordion">
+                                <div class="accordion-body small text-secondary">
+                                    Hayır. Merkezi sınavla öğrenci alan liselere yerleştirme puanı tamamen LGS sınav netlerine göre hesaplanır. Okul başarı puanı yalnızca yerel yerleştirmede ve eşitlik durumlarında kullanılır.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h4 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#lgsFaq3">
+                                    Puan hesaplama katsayıları neden yıldan yıla değişiyor?
+                                </button>
+                            </h4>
+                            <div id="lgsFaq3" class="accordion-collapse collapse" data-bs-parent="#lgsFaqAccordion">
+                                <div class="accordion-body small text-secondary">
+                                    MEB, merkezi sınav sonrası tüm adayların ders ortalamalarını ve standart sapmalarını kullanarak ham puanları standart puana dönüştürür. Zorluk derecesine göre katsayılar her yıl küçük farklar gösterebilir.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- Sağ Sonuç Paneli -->
+            <div class="col-lg-4">
+                <div class="sd-result-sticky">
+                    <div class="sd-calc-card p-3 p-md-4 mb-3">
+                        <div class="sd-score-hero mb-3">
+                            <div class="sd-score-label">Tahmini LGS Puanı</div>
+                            <div class="sd-score-value" id="sdLgsScoreMain">—</div>
+                            <div class="small text-muted">100,000 – 500,000 aralığında</div>
+                        </div>
+
+                        <div class="sd-stat-grid mb-3">
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">Toplam Net</div>
+                                <div class="sd-stat-box-val" id="sdLgsTotalNet">0,00</div>
+                            </div>
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">Doğru Sayısı</div>
+                                <div class="sd-stat-box-val" id="sdLgsTotalCorrect">0</div>
+                            </div>
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">Yanlış Sayısı</div>
+                                <div class="sd-stat-box-val" id="sdLgsTotalWrong">0</div>
+                            </div>
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">Boş Sayısı</div>
+                                <div class="sd-stat-box-val" id="sdLgsTotalEmpty">90</div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-light border small text-muted mb-0" role="note">
+                            <i class="bi bi-info-circle me-1 text-primary" aria-hidden="true"></i>
+                            Resmi MEB geçmiş yıl katsayılarına göre tahmini hesaplamadır.
+                        </div>
+                    </div>
+
+                    <div id="sdCalcRecommendations" class="sd-calc-card p-3 d-none">
+                        <div class="fw-bold small mb-2" style="color: #00457C;">
+                            <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Gelişim Önerisi
+                        </div>
+                        <p class="small text-muted mb-2">Netinizi artırabileceğiniz 8. sınıf kaynakları:</p>
+                        <div id="sdCalcRecList" class="d-grid gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="sdCalcConfig" type="application/json">{{ exam_config|tojson }}</script>
+<script id="sdCourseLinks" type="application/json">{{ course_links|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/exam_calculator.js') }}"></script>
+{% endblock %}

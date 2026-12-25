@@ -9232,6 +9232,134 @@ def yeni_eklenenler():
     )
 
 
+_EXAM_COEFFICIENTS_CACHE = None
+
+
+def _load_exam_coefficients():
+    """LGS ve YKS katsayı yapılandırmasını JSON dosyasından yükler."""
+    global _EXAM_COEFFICIENTS_CACHE
+    if _EXAM_COEFFICIENTS_CACHE is None:
+        import json
+        config_path = os.path.join(os.path.dirname(__file__), 'data', 'exam_coefficients.json')
+        with open(config_path, 'r', encoding='utf-8') as f:
+            _EXAM_COEFFICIENTS_CACHE = json.load(f)
+    return _EXAM_COEFFICIENTS_CACHE
+
+
+def _normalize_tr_keyword(text):
+    """Türkçe karakterleri ASCII küçük harfe indirger."""
+    if not text:
+        return ''
+    tr_map = str.maketrans('çğıöşüÇĞİÖŞÜIİ', 'cgiosucgiosuii')
+    return text.translate(tr_map).lower().strip()
+
+
+def _build_calculator_course_links(exam_type):
+    """Hesaplayıcıdaki düşük netli dersler için site içi ders linklerini hazırlar."""
+    links = {}
+    try:
+        if exam_type == 'lgs':
+            sinif_obj = Sinif.query.filter_by(slug='8-sinif').first()
+            fallback_url = url_for('sinif', slug='8-sinif') if sinif_obj else url_for('yeni_eklenenler')
+            keyword_map = {
+                'turkce': ('turkce',),
+                'matematik': ('matematik',),
+                'fen': ('fen',),
+                'inkilap': ('inkilap', 'tarih'),
+                'din': ('din',),
+                'yabanci_dil': ('ingilizce', 'yabanci'),
+            }
+            dersler = get_ordered_dersler(sinif_obj.id) if sinif_obj else []
+            for key, keywords in keyword_map.items():
+                matched = next(
+                    (d for d in dersler if any(kw in _normalize_tr_keyword(d.ders_adi) for kw in keywords)),
+                    None
+                )
+                links[key] = {
+                    'label': matched.ders_adi if matched else '8. Sınıf Dersleri',
+                    'url': url_for('ders', sinif_slug=sinif_obj.slug, ders_slug=matched.slug) if matched else fallback_url,
+                }
+        else:
+            tyt_sinif = Sinif.query.filter_by(slug='tyt').first()
+            ayt_sinif = Sinif.query.filter_by(slug='ayt').first()
+            tyt_fallback = url_for('sinif', slug='tyt') if tyt_sinif else url_for('yeni_eklenenler')
+            ayt_fallback = url_for('sinif', slug='ayt') if ayt_sinif else tyt_fallback
+
+            tyt_dersler = get_ordered_dersler(tyt_sinif.id) if tyt_sinif else []
+            ayt_dersler = get_ordered_dersler(ayt_sinif.id) if ayt_sinif else []
+
+            def _pick_course(sinif_obj, ders_list, keywords, fallback, default_label):
+                if sinif_obj and ders_list:
+                    matched = next(
+                        (d for d in ders_list if any(kw in _normalize_tr_keyword(d.ders_adi) for kw in keywords)),
+                        None
+                    )
+                    if matched:
+                        return {
+                            'label': matched.ders_adi,
+                            'url': url_for('ders', sinif_slug=sinif_obj.slug, ders_slug=matched.slug),
+                        }
+                return {'label': default_label, 'url': fallback}
+
+            tyt_map = {
+                'tyt_turkce': (('turkce',), 'TYT Türkçe'),
+                'tyt_sosyal': (('sosyal', 'tarih', 'cografya', 'felsefe'), 'TYT Sosyal Bilimler'),
+                'tyt_mat': (('matematik',), 'TYT Matematik'),
+                'tyt_fen': (('fen', 'fizik', 'kimya', 'biyoloji'), 'TYT Fen Bilimleri'),
+            }
+            for key, (kws, lbl) in tyt_map.items():
+                links[key] = _pick_course(tyt_sinif, tyt_dersler, kws, tyt_fallback, lbl)
+
+            ayt_map = {
+                'ayt_mat': (('matematik',), 'AYT Matematik'),
+                'ayt_fizik': (('fizik',), 'AYT Fizik'),
+                'ayt_kimya': (('kimya',), 'AYT Kimya'),
+                'ayt_biyoloji': (('biyoloji',), 'AYT Biyoloji'),
+                'ayt_edebiyat': (('edebiyat',), 'AYT Edebiyat'),
+                'ayt_tarih1': (('tarih',), 'AYT Tarih'),
+                'ayt_cografya1': (('cografya',), 'AYT Coğrafya'),
+                'ayt_tarih2': (('tarih',), 'AYT Tarih'),
+                'ayt_cografya2': (('cografya',), 'AYT Coğrafya'),
+                'ayt_felsefe': (('felsefe',), 'AYT Felsefe'),
+                'ayt_din': (('din',), 'AYT Din Kültürü'),
+                'ydt': (('ingilizce', 'yabanci', 'dil'), 'YDT Hazırlık'),
+            }
+            for key, (kws, lbl) in ayt_map.items():
+                links[key] = _pick_course(ayt_sinif, ayt_dersler, kws, ayt_fallback, lbl)
+    except Exception as e:
+        app.logger.debug(f"Calculator course links fallback: {str(e)}")
+    return links
+
+
+@app.route('/puan-hesaplama')
+def puan_hesaplama_redirect():
+    return redirect(url_for('yks_puan_hesaplama'), code=301)
+
+
+@app.route('/lgs-puan-hesaplama')
+def lgs_puan_hesaplama():
+    coeffs = _load_exam_coefficients()
+    return render_template(
+        'lgs_puan_hesaplama.html',
+        siniflar=get_ordered_siniflar(),
+        exam_config=coeffs['lgs'],
+        course_links=_build_calculator_course_links('lgs'),
+        title='LGS Puan Hesaplama Robotu (2025)'
+    )
+
+
+@app.route('/yks-puan-hesaplama')
+def yks_puan_hesaplama():
+    coeffs = _load_exam_coefficients()
+    return render_template(
+        'yks_puan_hesaplama.html',
+        siniflar=get_ordered_siniflar(),
+        exam_config=coeffs['yks'],
+        course_links=_build_calculator_course_links('yks'),
+        title='TYT – AYT (YKS) Puan Hesaplama Robotu (2025)'
+    )
+
+
 @app.route('/api/announcements/recent')
 def api_recent_announcements():
     """Navbar bildirim zili için son 6 duyuru/yeni içerik öğesini JSON döndürür."""

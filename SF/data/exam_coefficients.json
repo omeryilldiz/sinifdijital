@@ -1,0 +1,183 @@
+{
+  "lgs": {
+    "default_year": "2025",
+    "wrong_penalty": 3,
+    "min_score": 100.0,
+    "max_score": 500.0,
+    "subjects": [
+      {"key": "turkce", "label": "Türkçe", "max_q": 20, "weight": 4, "group": "Sözel"},
+      {"key": "inkilap", "label": "T.C. İnkılap Tarihi", "max_q": 10, "weight": 1, "group": "Sözel"},
+      {"key": "din", "label": "Din Kültürü ve Ahlak Bilgisi", "max_q": 10, "weight": 1, "group": "Sözel"},
+      {"key": "yabanci_dil", "label": "Yabancı Dil", "max_q": 10, "weight": 1, "group": "Sözel"},
+      {"key": "matematik", "label": "Matematik", "max_q": 20, "weight": 4, "group": "Sayısal"},
+      {"key": "fen", "label": "Fen Bilimleri", "max_q": 20, "weight": 4, "group": "Sayısal"}
+    ],
+    "years": {
+      "2025": {
+        "label": "2025 LGS (Tahmini)",
+        "base": 194.750,
+        "coeffs": {
+          "turkce": 4.348,
+          "matematik": 4.254,
+          "fen": 4.123,
+          "inkilap": 1.666,
+          "din": 1.899,
+          "yabanci_dil": 1.510
+        }
+      },
+      "2024": {
+        "label": "2024 LGS",
+        "base": 195.880,
+        "coeffs": {
+          "turkce": 4.142,
+          "matematik": 4.544,
+          "fen": 3.988,
+          "inkilap": 1.656,
+          "din": 1.810,
+          "yabanci_dil": 1.598
+        }
+      }
+    }
+  },
+  "yks": {
+    "default_year": "2025",
+    "wrong_penalty": 4,
+    "min_score": 100.0,
+    "max_raw_score": 500.0,
+    "obp_multiplier": 0.12,
+    "broken_obp_multiplier": 0.06,
+    "min_diploma": 50.0,
+    "max_diploma": 100.0,
+    "min_obp": 250.0,
+    "max_obp": 500.0,
+    "tyt_subjects": [
+      {"key": "tyt_turkce", "label": "Türkçe", "max_q": 40},
+      {"key": "tyt_sosyal", "label": "Sosyal Bilimler", "max_q": 20},
+      {"key": "tyt_mat", "label": "Temel Matematik", "max_q": 40},
+      {"key": "tyt_fen", "label": "Fen Bilimleri", "max_q": 20}
+    ],
+    "ayt_groups": [
+      {
+        "id": "ayt_mat_group",
+        "title": "AYT Matematik",
+        "badge": "SAY · EA",
+        "subjects": [
+          {"key": "ayt_mat", "label": "Matematik", "max_q": 40}
+        ]
+      },
+      {
+        "id": "ayt_fen_group",
+        "title": "AYT Fen Bilimleri",
+        "badge": "SAY",
+        "subjects": [
+          {"key": "ayt_fizik", "label": "Fizik", "max_q": 14},
+          {"key": "ayt_kimya", "label": "Kimya", "max_q": 13},
+          {"key": "ayt_biyoloji", "label": "Biyoloji", "max_q": 13}
+        ]
+      },
+      {
+        "id": "ayt_edbsos1_group",
+        "title": "AYT Edebiyat – Sosyal 1",
+        "badge": "EA · SÖZ",
+        "subjects": [
+          {"key": "ayt_edebiyat", "label": "Türk Dili ve Edebiyatı", "max_q": 24},
+          {"key": "ayt_tarih1", "label": "Tarih-1", "max_q": 10},
+          {"key": "ayt_cografya1", "label": "Coğrafya-1", "max_q": 6}
+        ]
+      },
+      {
+        "id": "ayt_sos2_group",
+        "title": "AYT Sosyal Bilimler 2",
+        "badge": "SÖZ",
+        "subjects": [
+          {"key": "ayt_tarih2", "label": "Tarih-2", "max_q": 11},
+          {"key": "ayt_cografya2", "label": "Coğrafya-2", "max_q": 11},
+          {"key": "ayt_felsefe", "label": "Felsefe Grubu", "max_q": 12},
+          {"key": "ayt_din", "label": "Din Kültürü / Ek Felsefe", "max_q": 6}
+        ]
+      },
+      {
+        "id": "ydt_group",
+        "title": "YDT (Yabancı Dil Testi)",
+        "badge": "DİL · Opsiyonel",
+        "subjects": [
+          {"key": "ydt", "label": "Yabancı Dil (YDT)", "max_q": 80}
+        ]
+      }
+    ],
+    "years": {
+      "2025": {
+        "label": "2025 YKS (Tahmini)",
+        "tyt": {
+          "base": 100.0,
+          "coeffs": {"tyt_turkce": 3.30, "tyt_sosyal": 3.40, "tyt_mat": 3.30, "tyt_fen": 3.40}
+        },
+        "say": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.32, "tyt_sosyal": 1.36, "tyt_mat": 1.32, "tyt_fen": 1.36,
+            "ayt_mat": 3.00, "ayt_fizik": 2.87, "ayt_kimya": 3.07, "ayt_biyoloji": 3.07
+          }
+        },
+        "ea": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.32, "tyt_sosyal": 1.36, "tyt_mat": 1.32, "tyt_fen": 1.36,
+            "ayt_mat": 3.00, "ayt_edebiyat": 3.00, "ayt_tarih1": 2.82, "ayt_cografya1": 3.30
+          }
+        },
+        "soz": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.32, "tyt_sosyal": 1.36, "tyt_mat": 1.32, "tyt_fen": 1.36,
+            "ayt_edebiyat": 3.00, "ayt_tarih1": 2.82, "ayt_cografya1": 3.30,
+            "ayt_tarih2": 2.91, "ayt_cografya2": 2.91, "ayt_felsefe": 3.00, "ayt_din": 3.33
+          }
+        },
+        "dil": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.32, "tyt_sosyal": 1.36, "tyt_mat": 1.32, "tyt_fen": 1.36,
+            "ydt": 3.00
+          }
+        }
+      },
+      "2024": {
+        "label": "2024 YKS",
+        "tyt": {
+          "base": 100.0,
+          "coeffs": {"tyt_turkce": 3.25, "tyt_sosyal": 3.35, "tyt_mat": 3.40, "tyt_fen": 3.35}
+        },
+        "say": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.30, "tyt_sosyal": 1.34, "tyt_mat": 1.36, "tyt_fen": 1.34,
+            "ayt_mat": 3.10, "ayt_fizik": 2.77, "ayt_kimya": 2.97, "ayt_biyoloji": 2.97
+          }
+        },
+        "ea": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.30, "tyt_sosyal": 1.34, "tyt_mat": 1.36, "tyt_fen": 1.34,
+            "ayt_mat": 3.10, "ayt_edebiyat": 2.90, "ayt_tarih1": 2.72, "ayt_cografya1": 3.20
+          }
+        },
+        "soz": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.30, "tyt_sosyal": 1.34, "tyt_mat": 1.36, "tyt_fen": 1.34,
+            "ayt_edebiyat": 2.95, "ayt_tarih1": 2.88, "ayt_cografya1": 3.40,
+            "ayt_tarih2": 2.94, "ayt_cografya2": 2.94, "ayt_felsefe": 2.95, "ayt_din": 3.32
+          }
+        },
+        "dil": {
+          "base": 100.0,
+          "coeffs": {
+            "tyt_turkce": 1.30, "tyt_sosyal": 1.34, "tyt_mat": 1.36, "tyt_fen": 1.34,
+            "ydt": 3.00
+          }
+        }
+      }
+    }
+  }
+}

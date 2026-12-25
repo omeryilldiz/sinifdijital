@@ -1,0 +1,713 @@
+{% extends "layout.html" %}
+
+{% block meta_description %}2025 ve 2024 ÖSYM katsayılarına göre güncel TYT ve AYT (YKS) puan hesaplama robotu. OBP, kırık OBP ve 0,5 net kuralıyla SAY, EA, SÖZ, DİL ve TYT puanınızı hesaplayın.{% endblock %}
+{% block og_title %}TYT – AYT (YKS) Puan Hesaplama Robotu (2025) - Sınıf Dijital{% endblock %}
+{% block og_description %}TYT, AYT, YDT netlerinizi ve diploma notunuzu girerek ham ve yerleştirme puanlarınızı (TYT, SAY, EA, SÖZ, DİL) anlık hesaplayın.{% endblock %}
+{% block twitter_title %}TYT – AYT (YKS) Puan Hesaplama Robotu (2025) - Sınıf Dijital{% endblock %}
+{% block twitter_description %}OBP ve kırık OBP destekli güncel TYT-AYT puan hesaplama robotu.{% endblock %}
+
+{% block head %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "TYT – AYT (YKS) Puan Hesaplama Robotu",
+  "url": "{{ canonical_base_url() }}/yks-puan-hesaplama",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Web",
+  "inLanguage": "tr",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "TRY"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Sınıf Dijital",
+    "url": "{{ canonical_base_url() }}"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "TYT ve AYT puan hesaplamasında kaç yanlış 1 doğruyu götürür?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "ÖSYM YKS kurallarına göre 4 yanlış cevap 1 doğru cevabı götürür. Net sayısı Doğru − (Yanlış ÷ 4) formülüyle hesaplanır."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "OBP ve Kırık OBP nasıl hesaplanır?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ortaöğretim Başarı Puanı (OBP), diploma notunun 5 ile çarpılmasıyla (250–500 aralığında) bulunur ve yerleştirme puanına 0,12 katsayısıyla (en fazla 60 puan) eklenir. Önceki yıl merkezi yerleştirme ile bir yükseköğretim programına yerleşen adaylarda bu katsayı yarıya düşerek 0,06 (kırık OBP) olarak uygulanır."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "0,5 ham puan kuralı nedir?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "TYT puanının hesaplanabilmesi için Temel Matematik veya Türkçe testlerinin en az birinden 0,5 veya üzeri ham puan (net) elde edilmesi gerekir. AYT ve YDT puan türlerinin hesaplanması için de hem TYT puanının oluşması hem de ilgili alan testlerinin en az birinden 0,5 net yapılması şarttır."
+      }
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .sd-calc-page {
+        background: #F8FAFC;
+        min-height: calc(100vh - var(--top-offset));
+        padding: 24px 0 48px;
+    }
+
+    .sd-calc-header-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .sd-calc-title {
+        color: #0F172A;
+        font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        margin-bottom: 8px;
+    }
+
+    .sd-calc-subtitle {
+        color: #475569;
+        font-size: 0.95rem;
+        line-height: 1.6;
+        margin-bottom: 0;
+    }
+
+    .sd-calc-switcher {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        background: #F1F5F9;
+        padding: 5px;
+        border-radius: 10px;
+        border: 1px solid #E2E8F0;
+    }
+
+    .sd-calc-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #334155;
+        text-decoration: none;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sd-calc-tab:hover {
+        color: #00457C;
+        background: rgba(255, 255, 255, 0.7);
+    }
+
+    .sd-calc-tab.active {
+        background: #00457C;
+        color: #FFFFFF;
+    }
+
+    .sd-calc-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .sd-calc-card-head {
+        background: #F8FAFC;
+        border-bottom: 1px solid #E2E8F0;
+        padding: 14px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .sd-calc-card-title {
+        color: #0F172A;
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .sd-calc-badge {
+        background: #EFF6FF;
+        color: #00457C;
+        border: 1px solid #DBEAFE;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .sd-subject-row {
+        padding: 13px 20px;
+        border-bottom: 1px solid #F1F5F9;
+        transition: background-color 0.15s ease;
+    }
+
+    .sd-subject-row:last-child {
+        border-bottom: 0;
+    }
+
+    .sd-subject-row.sd-row-invalid {
+        background: #FEF2F2;
+    }
+
+    .sd-subject-name {
+        color: #0F172A;
+        font-weight: 600;
+        font-size: 0.93rem;
+    }
+
+    .sd-subject-meta {
+        color: #64748B;
+        font-size: 0.78rem;
+    }
+
+    .sd-calc-input {
+        min-height: 44px;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        font-weight: 600;
+        color: #0F172A;
+        text-align: center;
+    }
+
+    .sd-calc-input:focus {
+        border-color: #00A5AD;
+        box-shadow: 0 0 0 0.22rem rgba(0, 165, 173, 0.22);
+    }
+
+    .sd-net-pill {
+        display: inline-block;
+        min-width: 78px;
+        text-align: center;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #F1F5F9;
+        color: #00457C;
+        font-weight: 700;
+        font-size: 0.85rem;
+    }
+
+    .sd-result-sticky {
+        position: sticky;
+        top: 126px;
+    }
+
+    .sd-score-row-card {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+
+    .sd-score-type-label {
+        color: #00457C;
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    .sd-score-num-main {
+        color: #0F172A;
+        font-size: 1.25rem;
+        font-weight: 800;
+    }
+
+    .sd-score-num-sub {
+        color: #64748B;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .sd-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .sd-stat-box {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 9px 10px;
+        text-align: center;
+    }
+
+    .sd-stat-box-label {
+        color: #64748B;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    .sd-stat-box-val {
+        color: #0F172A;
+        font-size: 0.96rem;
+        font-weight: 700;
+    }
+
+    .sd-rec-item {
+        display: block;
+        padding: 10px 12px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        background: #FFFFFF;
+        color: #0F172A;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .sd-rec-item:hover {
+        border-color: #00A5AD;
+        background: #ECFEFF;
+        color: #00457C;
+    }
+
+    .sd-rec-title {
+        font-size: 0.84rem;
+    }
+
+    .sd-rec-sub {
+        font-size: 0.76rem;
+        color: #00457C;
+    }
+
+    .sd-mobile-summary-bar {
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-left: 4px solid #00457C;
+        border-radius: 12px;
+        padding: 10px 14px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    .sd-ayt-toggle {
+        background: #FFFFFF;
+        border: 0;
+        width: 100%;
+        text-align: left;
+        padding: 14px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: #0F172A;
+        font-weight: 700;
+        font-size: 0.96rem;
+    }
+
+    .sd-ayt-toggle:hover {
+        background: #F8FAFC;
+    }
+
+    .sd-editorial-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 24px;
+    }
+
+    .sd-editorial-card h2 {
+        color: #0F172A;
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-bottom: 12px;
+    }
+
+    .sd-editorial-card h3 {
+        color: #00457C;
+        font-size: 1.02rem;
+        font-weight: 700;
+        margin-top: 18px;
+        margin-bottom: 8px;
+    }
+
+    .sd-editorial-card p,
+    .sd-editorial-card li {
+        color: #334155;
+        font-size: 0.94rem;
+        line-height: 1.65;
+    }
+
+    @media (max-width: 767.98px) {
+        .sd-calc-page {
+            padding: 16px 0 36px;
+        }
+        .sd-calc-header-card,
+        .sd-editorial-card {
+            padding: 16px;
+        }
+        .sd-subject-row {
+            padding: 12px 14px;
+        }
+        .sd-ayt-toggle {
+            padding: 12px 14px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sd-calc-page" id="sdExamCalcRoot" data-exam-type="yks">
+    <div class="container">
+        <nav aria-label="Breadcrumb" class="mb-3">
+            <ol class="breadcrumb small mb-0">
+                <li class="breadcrumb-item"><a href="{{ url_for('home') }}" class="text-decoration-none">Ana Sayfa</a></li>
+                <li class="breadcrumb-item active" aria-current="page">TYT – AYT (YKS) Puan Hesaplama</li>
+            </ol>
+        </nav>
+
+        <div class="sd-calc-header-card mb-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <h1 class="sd-calc-title">TYT – AYT (YKS) Puan Hesaplama Robotu</h1>
+                    <p class="sd-calc-subtitle">
+                        TYT, AYT, YDT netlerinizi ve diploma notunuzu girerek <strong>4 yanlış 1 doğru</strong> ve <strong>0,5 net</strong> kurallarına göre ham ve yerleştirme puanlarınızı hesaplayın.
+                    </p>
+                </div>
+                <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 flex-shrink-0">
+                    <div class="sd-calc-switcher" role="navigation" aria-label="Sınav türü seçimi">
+                        <a href="{{ url_for('lgs_puan_hesaplama') }}" class="sd-calc-tab">LGS Puan Hesapla</a>
+                        <a href="{{ url_for('yks_puan_hesaplama') }}" class="sd-calc-tab active">TYT – AYT (YKS)</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobil Anlık Özet Çubuğu -->
+        <div class="d-lg-none mb-3">
+            <div class="sd-mobile-summary-bar row g-2 text-center">
+                <div class="col-4">
+                    <div class="small text-muted fw-semibold">TYT Yer.</div>
+                    <div class="fw-bold" style="color: #00457C;" id="sdYksMobileTyt">—</div>
+                </div>
+                <div class="col-4">
+                    <div class="small text-muted fw-semibold">SAY Yer.</div>
+                    <div class="fw-bold" style="color: #00457C;" id="sdYksMobileSay">—</div>
+                </div>
+                <div class="col-4">
+                    <div class="small text-muted fw-semibold">EA Yer.</div>
+                    <div class="fw-bold" style="color: #00457C;" id="sdYksMobileEa">—</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <!-- OBP & Yıl Kartı -->
+                <div class="sd-calc-card mb-4">
+                    <div class="sd-calc-card-head flex-wrap">
+                        <h2 class="sd-calc-card-title">Ortaöğretim Başarı Puanı (OBP) ve Sınav Yılı</h2>
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="sdExamYear" class="small fw-semibold text-muted mb-0">Katsayı Yılı:</label>
+                            <select id="sdExamYear" class="form-select form-select-sm" style="width: auto; min-height: 38px;">
+                                {% for y_key, y_val in exam_config.years.items() %}
+                                <option value="{{ y_key }}" {% if y_key == exam_config.default_year %}selected{% endif %}>{{ y_val.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="p-3 p-md-4">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-6 col-md-4">
+                                <label for="sdDiplomaInput" class="form-label small fw-semibold text-muted">Diploma Notu (50–100)</label>
+                                <input type="number"
+                                       inputmode="decimal"
+                                       min="50"
+                                       max="100"
+                                       step="0.1"
+                                       id="sdDiplomaInput"
+                                       class="form-control sd-calc-input"
+                                       placeholder="Örn: 85">
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="sdObpInput" class="form-label small fw-semibold text-muted">OBP (250–500)</label>
+                                <input type="number"
+                                       inputmode="decimal"
+                                       min="250"
+                                       max="500"
+                                       step="0.5"
+                                       id="sdObpInput"
+                                       class="form-control sd-calc-input"
+                                       placeholder="Örn: 425">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="form-check p-2 rounded border" style="background: #F8FAFC; min-height: 44px; display: flex; align-items: center; gap: 8px; padding-left: 2.2rem !important;">
+                                    <input class="form-check-input" type="checkbox" id="sdBrokenObp">
+                                    <label class="form-check-label small fw-semibold" for="sdBrokenObp" style="color: #334155;">
+                                        Önceki sene yerleştim (Kırık OBP)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TYT Kartı -->
+                <div class="sd-calc-card mb-4">
+                    <div class="sd-calc-card-head">
+                        <h2 class="sd-calc-card-title">1. Oturum: TYT (120 Soru)</h2>
+                        <span class="sd-calc-badge">4 Yanlış = 1 Doğru</span>
+                    </div>
+                    {% for subj in exam_config.tyt_subjects %}
+                    <div class="sd-subject-row" data-subject-row="{{ subj.key }}" data-max-q="{{ subj.max_q }}">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-12 col-md-5">
+                                <div class="sd-subject-name">{{ subj.label }}</div>
+                                <div class="sd-subject-meta">{{ subj.max_q }} Soru</div>
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label small text-muted d-md-none mb-1" for="yks_{{ subj.key }}_d">Doğru</label>
+                                <input type="number"
+                                       inputmode="numeric"
+                                       min="0"
+                                       max="{{ subj.max_q }}"
+                                       step="1"
+                                       id="yks_{{ subj.key }}_d"
+                                       data-field="d"
+                                       class="form-control sd-calc-input"
+                                       placeholder="0"
+                                       aria-label="{{ subj.label }} Doğru Sayısı">
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label small text-muted d-md-none mb-1" for="yks_{{ subj.key }}_y">Yanlış</label>
+                                <input type="number"
+                                       inputmode="numeric"
+                                       min="0"
+                                       max="{{ subj.max_q }}"
+                                       step="1"
+                                       id="yks_{{ subj.key }}_y"
+                                       data-field="y"
+                                       class="form-control sd-calc-input"
+                                       placeholder="0"
+                                       aria-label="{{ subj.label }} Yanlış Sayısı">
+                            </div>
+                            <div class="col-4 col-md-3 text-end text-md-center">
+                                <div class="small text-muted d-md-none mb-1">Net</div>
+                                <span class="sd-net-pill" data-net-badge>0,00 Net</span>
+                            </div>
+                        </div>
+                        <div class="small text-danger mt-1 d-none" data-row-warning></div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- AYT & YDT Açılır Alan Kartları -->
+                <div class="mb-4">
+                    {% for grp in exam_config.ayt_groups %}
+                    <div class="sd-calc-card mb-3">
+                        <button class="sd-ayt-toggle"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#collapse_{{ grp.id }}"
+                                aria-expanded="{{ 'true' if loop.index <= 2 else 'false' }}">
+                            <span>{{ grp.title }}</span>
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="sd-calc-badge">{{ grp.badge }}</span>
+                                <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
+                            </span>
+                        </button>
+                        <div id="collapse_{{ grp.id }}" class="collapse {{ 'show' if loop.index <= 2 else '' }} border-top">
+                            {% for subj in grp.subjects %}
+                            <div class="sd-subject-row" data-subject-row="{{ subj.key }}" data-max-q="{{ subj.max_q }}">
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-12 col-md-5">
+                                        <div class="sd-subject-name">{{ subj.label }}</div>
+                                        <div class="sd-subject-meta">{{ subj.max_q }} Soru</div>
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label small text-muted d-md-none mb-1" for="yks_{{ subj.key }}_d">Doğru</label>
+                                        <input type="number"
+                                               inputmode="numeric"
+                                               min="0"
+                                               max="{{ subj.max_q }}"
+                                               step="1"
+                                               id="yks_{{ subj.key }}_d"
+                                               data-field="d"
+                                               class="form-control sd-calc-input"
+                                               placeholder="0"
+                                               aria-label="{{ subj.label }} Doğru Sayısı">
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label small text-muted d-md-none mb-1" for="yks_{{ subj.key }}_y">Yanlış</label>
+                                        <input type="number"
+                                               inputmode="numeric"
+                                               min="0"
+                                               max="{{ subj.max_q }}"
+                                               step="1"
+                                               id="yks_{{ subj.key }}_y"
+                                               data-field="y"
+                                               class="form-control sd-calc-input"
+                                               placeholder="0"
+                                               aria-label="{{ subj.label }} Yanlış Sayısı">
+                                    </div>
+                                    <div class="col-4 col-md-3 text-end text-md-center">
+                                        <div class="small text-muted d-md-none mb-1">Net</div>
+                                        <span class="sd-net-pill" data-net-badge>0,00 Net</span>
+                                    </div>
+                                </div>
+                                <div class="small text-danger mt-1 d-none" data-row-warning></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <span class="small text-muted">Sadece girdiğiniz alanların puanları otomatik hesaplanır.</span>
+                        <button type="button" id="sdCalcResetBtn" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Tümünü Temizle
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Editoryal Rehber & SSS -->
+                <article class="sd-editorial-card">
+                    <h2>TYT ve AYT (YKS) Puanı Nasıl Hesaplanır?</h2>
+                    <p>
+                        Yükseköğretim Kurumları Sınavı (YKS) yerleştirme puanı; adayın <strong>ham sınav puanına</strong> Ortaöğretim Başarı Puanının (OBP) eklenmesiyle oluşur.
+                        Her alt testte <strong>Doğru − (Yanlış ÷ 4)</strong> kuralı geçerlidir; 4 yanlış cevap 1 doğru cevabı götürür.
+                    </p>
+
+                    <h3>TYT ve AYT Ağırlıkları</h3>
+                    <ul>
+                        <li><strong>TYT Puanı:</strong> Türkçe ve Temel Matematik ağırlıklı; Sosyal ve Fen Bilimleri destekli 120 soruluk oturumdan oluşur.</li>
+                        <li><strong>SAY, EA, SÖZ ve DİL Puanları:</strong> TYT oturumu puanın %40'ını, ilgili AYT veya YDT oturumu ise %60'ını oluşturur.</li>
+                        <li><strong>OBP Katkısı:</strong> Diploma Notu × 5 × 0,12 formülüyle en fazla 60 puan eklenir. Önceki yıl yerleşen adaylarda 0,06 (kırık OBP) uygulanır.</li>
+                    </ul>
+
+                    <h3 class="mt-4 mb-3">Sık Sorulan Sorular</h3>
+                    <div class="accordion" id="yksFaqAccordion">
+                        <div class="accordion-item">
+                            <h4 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#yksFaq1">
+                                    0,5 ham puan (net) kuralı nedir?
+                                </button>
+                            </h4>
+                            <div id="yksFaq1" class="accordion-collapse collapse" data-bs-parent="#yksFaqAccordion">
+                                <div class="accordion-body small text-secondary">
+                                    TYT puanının hesaplanabilmesi için Türkçe veya Temel Matematik testlerinin en az birinden 0,5 net yapılması gerekir. AYT ve YDT puanları için de hem TYT puanının oluşması hem de ilgili alan testlerinden en az birinden 0,5 net alınması şarttır.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h4 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#yksFaq2">
+                                    Kırık OBP hangi durumlarda uygulanır?
+                                </button>
+                            </h4>
+                            <div id="yksFaq2" class="accordion-collapse collapse" data-bs-parent="#yksFaqAccordion">
+                                <div class="accordion-body small text-secondary">
+                                    Bir önceki yıl YKS merkezi yerleştirme ile bir lisans veya önlisans programına yerleşen adaylar (kayıt yaptırmasa dahi), takip eden yıl sınava girdiklerinde OBP katsayısı 0,12 yerine 0,06 olarak uygulanır.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h4 class="accordion-header">
+                                <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#yksFaq3">
+                                    Sadece TYT girersem AYT alanları boş kalabilir mi?
+                                </button>
+                            </h4>
+                            <div id="yksFaq3" class="accordion-collapse collapse" data-bs-parent="#yksFaqAccordion">
+                                <div class="accordion-body small text-secondary">
+                                    Evet. Yalnızca TYT netlerinizi ve OBP bilginizi girdiğinizde TYT ham ve yerleştirme puanınız hesaplanır; diğer alanları doldurmanıza gerek yoktur.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- Sağ Sonuç Paneli -->
+            <div class="col-lg-4">
+                <div class="sd-result-sticky">
+                    <div class="sd-calc-card p-3 p-md-4 mb-3">
+                        <div class="sd-stat-grid mb-3">
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">TYT Net</div>
+                                <div class="sd-stat-box-val" id="sdYksTytNet">0,00</div>
+                            </div>
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">AYT Net</div>
+                                <div class="sd-stat-box-val" id="sdYksAytNet">0,00</div>
+                            </div>
+                            <div class="sd-stat-box">
+                                <div class="sd-stat-box-label">OBP Katkısı</div>
+                                <div class="sd-stat-box-val" id="sdYksObpBonus">+0,000</div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2 mb-3">
+                            {% set score_cards = [
+                                ('tyt', 'TYT Puanı'),
+                                ('say', 'SAY (Sayısal)'),
+                                ('ea', 'EA (Eşit Ağırlık)'),
+                                ('soz', 'SÖZ (Sözel)'),
+                                ('dil', 'DİL (Yabancı Dil)')
+                            ] %}
+                            {% for s_key, s_label in score_cards %}
+                            <div class="sd-score-row-card" id="sdScoreCard_{{ s_key }}">
+                                <div class="d-flex justify-content-between align-items-baseline">
+                                    <span class="sd-score-type-label">{{ s_label }}</span>
+                                    <span class="sd-score-num-sub">Ham: <strong data-raw-score>—</strong></span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-baseline mt-1">
+                                    <span class="small text-muted">Yerleştirme</span>
+                                    <span class="sd-score-num-main" data-placement-score>—</span>
+                                </div>
+                                <div class="small text-warning-emphasis mt-1 d-none" data-eligibility-hint></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="alert alert-light border small text-muted mb-0" role="note">
+                            <i class="bi bi-info-circle me-1 text-primary" aria-hidden="true"></i>
+                            Resmi ÖSYM geçmiş yıl katsayılarına göre tahmini hesaplamadır.
+                        </div>
+                    </div>
+
+                    <div id="sdCalcRecommendations" class="sd-calc-card p-3 d-none">
+                        <div class="fw-bold small mb-2" style="color: #00457C;">
+                            <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Gelişim Önerisi
+                        </div>
+                        <p class="small text-muted mb-2">Netinizi artırabileceğiniz ilgili ders kaynakları:</p>
+                        <div id="sdCalcRecList" class="d-grid gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="sdCalcConfig" type="application/json">{{ exam_config|tojson }}</script>
+<script id="sdCourseLinks" type="application/json">{{ course_links|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/exam_calculator.js') }}"></script>
+{% endblock %}

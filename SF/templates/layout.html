@@ -481,6 +481,17 @@
         padding: 0 4px;
     }
 }
+
+.sd-calc-nav-link {
+    white-space: nowrap;
+}
+
+.sd-calc-mobile-menu {
+    min-width: 220px;
+    border-radius: 12px;
+    border: 1px solid #E2E8F0 !important;
+    z-index: 1080;
+}
     </style>
     {% endblock styles %}
 </head>
@@ -500,12 +511,44 @@
             </a>
             <div class="collapse navbar-collapse">
                 <ul class="navbar-nav me-auto d-none d-md-flex">
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('yeni_eklenenler') }}">Yeni Eklenenler</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('about') }}">Hakkımızda</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('how_it_works') }}">Nasıl Çalışır?</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('contact') }}">İletişim</a></li>
+                    <li class="nav-item"><a class="nav-link sd-calc-nav-link" href="{{ url_for('yeni_eklenenler') }}">Yeni Eklenenler</a></li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle sd-calc-nav-link{% if request.endpoint in ['lgs_puan_hesaplama', 'yks_puan_hesaplama'] %} fw-semibold{% endif %}"
+                           href="#"
+                           id="sdCalcDesktopDropdown"
+                           role="button"
+                           data-bs-toggle="dropdown"
+                           aria-expanded="false"
+                           {% if request.endpoint in ['lgs_puan_hesaplama', 'yks_puan_hesaplama'] %}style="color: var(--accent-color) !important;"{% endif %}>
+                            Puan Hesapla
+                        </a>
+                        <ul class="dropdown-menu shadow border-0" aria-labelledby="sdCalcDesktopDropdown" style="border-radius: 12px; border: 1px solid #E2E8F0 !important;">
+                            <li><a class="dropdown-item py-2" href="{{ url_for('lgs_puan_hesaplama') }}">LGS Puan Hesaplama</a></li>
+                            <li><a class="dropdown-item py-2" href="{{ url_for('yks_puan_hesaplama') }}">TYT – AYT (YKS) Puan Hesaplama</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item"><a class="nav-link sd-calc-nav-link" href="{{ url_for('about') }}">Hakkımızda</a></li>
+                    <li class="nav-item"><a class="nav-link sd-calc-nav-link" href="{{ url_for('how_it_works') }}">Nasıl Çalışır?</a></li>
+                    <li class="nav-item"><a class="nav-link sd-calc-nav-link" href="{{ url_for('contact') }}">İletişim</a></li>
                 </ul>
                 <ul class="navbar-nav align-items-center ms-auto">
+                    <li class="nav-item dropdown d-md-none">
+                        <a class="nav-link position-relative d-inline-flex align-items-center justify-content-center px-2"
+                           href="#"
+                           id="sdCalcMobileDropdown"
+                           role="button"
+                           data-bs-toggle="dropdown"
+                           aria-expanded="false"
+                           aria-label="Puan Hesaplama">
+                            <i class="bi bi-calculator fs-5" aria-hidden="true"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow sd-calc-mobile-menu" aria-labelledby="sdCalcMobileDropdown">
+                            <li class="px-3 py-1 small fw-bold" style="color: #00457C;">Puan Hesaplama</li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li><a class="dropdown-item py-2" href="{{ url_for('lgs_puan_hesaplama') }}">LGS Puan Hesapla</a></li>
+                            <li><a class="dropdown-item py-2" href="{{ url_for('yks_puan_hesaplama') }}">TYT – AYT Puan Hesapla</a></li>
+                        </ul>
+                    </li>
                     {% include 'partials/announcement_bell.html' %}
                     {% if current_user.is_authenticated %}
                     <li class="nav-item dropdown">
