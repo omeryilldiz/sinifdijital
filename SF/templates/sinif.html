@@ -6,6 +6,7 @@
 {% block og_description %}{{ sinif.sinif }}. Sınıf dersleri — tüm dersler, konu anlatımları ve çalışma materyalleri.{% endblock %}
 {% block twitter_title %}{{ sinif.sinif }}. Sınıf Dersleri - Sınıf Dijital{% endblock %}
 {% block twitter_description %}{{ sinif.sinif }}. Sınıf dersleri — tüm dersler, konu anlatımları ve çalışma materyalleri.{% endblock %}
+{% block robots_meta %}{% if is_thin_class %}noindex, follow{% else %}{{ super() }}{% endif %}{% endblock %}
 
 {% block head %}
 {{ super() }}

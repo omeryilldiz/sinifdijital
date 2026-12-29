@@ -150,6 +150,22 @@ def indexnow_key_verification(key):
 
 
 
+THIN_CLASS_MIN_ICERIK = 5
+
+
+def _get_sinif_icerik_counts():
+    """Her sınıfın toplam içerik sayısını {sinif_id: count} olarak döndürür."""
+    rows = (
+        db.session.query(Sinif.id, db.func.count(Icerik.id))
+        .join(Ders, Ders.sinif_id == Sinif.id)
+        .join(Unite, Unite.ders_id == Ders.id)
+        .join(Icerik, Icerik.unite_id == Unite.id)
+        .group_by(Sinif.id)
+        .all()
+    )
+    return {sinif_id: count for sinif_id, count in rows}
+
+
 @app.route('/sitemap-classes.xml')
 @limiter.exempt
 def sitemap_classes():
@@ -158,11 +174,14 @@ def sitemap_classes():
         base_url = _get_canonical_base_url()
         
         siniflar = get_ordered_siniflar()
+        counts = _get_sinif_icerik_counts()
         
         xml_data = '<?xml version="1.0" encoding="UTF-8"?>\n'
         xml_data += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         
         for sinif in siniflar:
+            if counts.get(sinif.id, 0) < THIN_CLASS_MIN_ICERIK:
+                continue
             url = f"{base_url}/{sinif.slug}"
             xml_data += f"""    <url>
         <loc>{url}</loc>
@@ -196,11 +215,14 @@ def sitemap_courses():
         dersler = db.session.query(Ders, Sinif).join(
             Sinif, Ders.sinif_id == Sinif.id
         ).order_by(Sinif.id, Ders.id).all()
+        counts = _get_sinif_icerik_counts()
         
         xml_data = '<?xml version="1.0" encoding="UTF-8"?>\n'
         xml_data += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         
         for ders, sinif in dersler:
+            if counts.get(sinif.id, 0) < THIN_CLASS_MIN_ICERIK:
+                continue
             url = f"{base_url}/{sinif.slug}/{ders.slug}"
             xml_data += f"""    <url>
         <loc>{url}</loc>
@@ -960,7 +982,31 @@ def set_active_sinif():
 def home():
     # Aktif slaytları sıralı şekilde al
     slides = HomepageSlide.query.filter_by(is_active=True).order_by(HomepageSlide.order.asc()).all()
-    return render_template('home.html', title='Ana Sayfa', slides=slides)
+    lesson_rows = (
+        db.session.query(Icerik, Unite, Ders, Sinif)
+        .join(Unite, Icerik.unite_id == Unite.id)
+        .join(Ders, Unite.ders_id == Ders.id)
+        .join(Sinif, Ders.sinif_id == Sinif.id)
+        .filter(db.func.length(Icerik.icerik) >= 1500)
+        .order_by(Icerik.created_at.desc(), Icerik.id.desc())
+        .limit(6)
+        .all()
+    )
+    recent_lessons = []
+    for ic, u, d, s in lesson_rows:
+        plain = re.sub(r'<[^>]+>', ' ', ic.icerik or '')
+        plain = ' '.join(html_module.unescape(plain).split())
+        if len(plain) > 135:
+            plain = plain[:132].rsplit(' ', 1)[0].rstrip('.,;:') + '…'
+        recent_lessons.append({
+            'baslik': ic.baslik,
+            'sinif_adi': s.sinif,
+            'ders_adi': d.ders_adi,
+            'unite_adi': u.unite,
+            'url': url_for('icerik', sinif_slug=s.slug, ders_slug=d.slug, unite_slug=u.slug, icerik_slug=ic.slug),
+            'excerpt': plain,
+        })
+    return render_template('home.html', title='Ana Sayfa', slides=slides, recent_lessons=recent_lessons)
 
 
 
@@ -968,7 +1014,22 @@ def home():
 def sinif(slug):
     sinif = Sinif.query.filter_by(slug=slug).first_or_404()
     dersler = get_ordered_dersler(sinif.id)
-    return render_template('sinif.html', sinif=sinif, dersler=dersler, title=f"{sinif.sinif}. Sınıf")
+    icerik_count = (
+        db.session.query(db.func.count(Icerik.id))
+        .join(Unite, Icerik.unite_id == Unite.id)
+        .join(Ders, Unite.ders_id == Ders.id)
+        .filter(Ders.sinif_id == sinif.id)
+        .scalar()
+        or 0
+    )
+    is_thin_class = icerik_count < THIN_CLASS_MIN_ICERIK
+    return render_template(
+        'sinif.html',
+        sinif=sinif,
+        dersler=dersler,
+        is_thin_class=is_thin_class,
+        title=f"{sinif.sinif}. Sınıf",
+    )
 
 
 def build_okundu_set(user_id, icerik_ids):
@@ -1105,7 +1166,13 @@ def about_redirect():
 
 @app.route('/hakkimizda')
 def about():
-    return render_template('about.html')
+    stats = {
+        'icerik': Icerik.query.count(),
+        'soru': Soru.query.count(),
+        'pdf': DersNotu.query.count(),
+        'video': VideoIcerik.query.count(),
+    }
+    return render_template('about.html', stats=stats)
 
 
 @app.route('/contact')

@@ -324,6 +324,85 @@
             display: none;
         }
     }
+
+    /* Öne Çıkan ve Son Eklenen Konu Anlatımları */
+    .sd-lessons-section {
+        background: #F8FAFC;
+        border-top: 1px solid #E2E8F0;
+        border-bottom: 1px solid #E2E8F0;
+        padding: 4rem 0;
+    }
+
+    .sd-lesson-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 1.5rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .sd-lesson-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 24px rgba(0, 69, 124, 0.08);
+        border-color: #CBD5E1;
+    }
+
+    .sd-lesson-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #00457C;
+        background: #EFF6FF;
+        border: 1px solid #DBEAFE;
+        border-radius: 999px;
+        padding: 0.28rem 0.75rem;
+        margin-bottom: 0.85rem;
+        align-self: flex-start;
+    }
+
+    .sd-lesson-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0F172A;
+        line-height: 1.4;
+        margin-bottom: 0.6rem;
+    }
+
+    .sd-lesson-excerpt {
+        font-size: 0.9rem;
+        line-height: 1.6;
+        color: #475569;
+        margin-bottom: 1.15rem;
+    }
+
+    .sd-lesson-link {
+        margin-top: auto;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #00A5AD;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        transition: color 0.2s ease;
+    }
+
+    .sd-lesson-link:hover {
+        color: #00457C;
+    }
+
+    .sd-lesson-link i {
+        transition: transform 0.2s ease;
+    }
+
+    .sd-lesson-link:hover i {
+        transform: translateX(3px);
+    }
 </style>
 {% endblock %}
 
@@ -530,6 +609,38 @@
         </div>
     </div>
 </section>
+
+{% if recent_lessons %}
+<!-- Öne Çıkan ve Son Eklenen Konu Anlatımları -->
+<section class="sd-lessons-section">
+    <div class="container">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+            <div>
+                <h2 class="sd-features-heading mb-1">Öne Çıkan ve Son Eklenen <span class="sd-features-heading-accent">Konu Anlatımları</span></h2>
+                <p class="text-muted mb-0">Güncel MEB müfredatına uygun, detaylı ve ücretsiz ders anlatımlarını hemen incele.</p>
+            </div>
+            <a href="{{ url_for('yeni_eklenenler') }}" class="fw-semibold text-decoration-none text-nowrap" style="color: #00457C;">
+                Tümünü Gör <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+            </a>
+        </div>
+
+        <div class="row g-4">
+            {% for lesson in recent_lessons %}
+            <div class="col-md-6 col-lg-4">
+                <article class="sd-lesson-card">
+                    <span class="sd-lesson-badge">{{ lesson.sinif_adi }} · {{ lesson.ders_adi }}</span>
+                    <h3 class="sd-lesson-title">{{ lesson.baslik }}</h3>
+                    <p class="sd-lesson-excerpt">{{ lesson.excerpt }}</p>
+                    <a href="{{ lesson.url }}" class="sd-lesson-link">
+                        Konuyu Oku <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </article>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
 
 <!-- Nasıl Çalışır -->
 <section class="how-it-works py-5 bg-light">

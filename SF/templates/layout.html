@@ -623,7 +623,7 @@
         {% include 'partials/announcement_banner.html' %}
         
         <!-- HEADER REKLAM ALANI -->
-        {% if request.endpoint and request.endpoint in ['icerik', 'soru_filtre', 'tekil_soru', 'sinif', 'ders'] %}
+        {% if request.endpoint and request.endpoint in ['icerik', 'soru_filtre', 'tekil_soru'] %}
         <div class="header-ad-wrapper">
             <div class="header-ad-container">
                 <ins class="adsbygoogle"
@@ -797,7 +797,7 @@
     {% endblock %}
 
     <!-- FOOTER REKLAM ALANI -->
-    {% if request.endpoint and request.endpoint in ['icerik', 'soru_filtre', 'tekil_soru', 'sinif', 'ders'] %}
+    {% if request.endpoint and request.endpoint in ['icerik', 'soru_filtre', 'tekil_soru'] %}
     <div class="footer-ad-wrapper">
         <div class="footer-ad-container">
             <ins class="adsbygoogle"
