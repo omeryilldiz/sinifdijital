@@ -58,12 +58,15 @@ class LeaderboardService:
     def _get_daily_leaderboard(self, student):
         try:
             today = self.current_time.date()
+            day_start = datetime.combine(today, datetime.min.time())
+            day_end = day_start + timedelta(days=1)
             daily_stats = db.session.query(
                 User.id, User.username,
                 func.sum(UserProgress.puan).label('total_points'),
                 func.count(UserProgress.id).label('total_questions')
             ).join(UserProgress, User.id == UserProgress.user_id).filter(
-                func.date(UserProgress.tarih) == today,
+                UserProgress.tarih >= day_start,
+                UserProgress.tarih < day_end,
                 User.role == 'user',
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             ).group_by(User.id, User.username).order_by(desc('total_points')).limit(50).all()
@@ -85,6 +88,8 @@ class LeaderboardService:
         try:
             today = self.current_time.date()
             week_start = today - timedelta(days=today.weekday())
+            range_start = datetime.combine(week_start, datetime.min.time())
+            range_end = datetime.combine(today, datetime.min.time()) + timedelta(days=1)
             weekly_stats = db.session.query(
                 User.id,
                 User.username,
@@ -93,8 +98,8 @@ class LeaderboardService:
             ).join(
                 UserProgress, User.id == UserProgress.user_id
             ).filter(
-                func.date(UserProgress.tarih) >= week_start,
-                func.date(UserProgress.tarih) <= today,
+                UserProgress.tarih >= range_start,
+                UserProgress.tarih < range_end,
                 User.role == 'user',
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             ).group_by(
@@ -120,6 +125,8 @@ class LeaderboardService:
         try:
             today = self.current_time.date()
             month_start = today.replace(day=1)
+            range_start = datetime.combine(month_start, datetime.min.time())
+            range_end = datetime.combine(today, datetime.min.time()) + timedelta(days=1)
             monthly_stats = db.session.query(
                 User.id,
                 User.username,
@@ -128,8 +135,8 @@ class LeaderboardService:
             ).join(
                 UserProgress, User.id == UserProgress.user_id
             ).filter(
-                func.date(UserProgress.tarih) >= month_start,
-                func.date(UserProgress.tarih) <= today,
+                UserProgress.tarih >= range_start,
+                UserProgress.tarih < range_end,
                 User.role == 'user',
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             ).group_by(
@@ -237,18 +244,16 @@ class LeaderboardService:
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             )
             if period == 'daily' and date_filter:
-                query = query.filter(func.date(UserProgress.tarih) == date_filter)
-            elif period == 'weekly' and date_filter:
-                today = self.current_time.date()
+                d_start = datetime.combine(date_filter, datetime.min.time())
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= d_start,
+                    UserProgress.tarih < d_start + timedelta(days=1)
                 )
-            elif period == 'monthly' and date_filter:
+            elif period in ('weekly', 'monthly') and date_filter:
                 today = self.current_time.date()
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= datetime.combine(date_filter, datetime.min.time()),
+                    UserProgress.tarih < datetime.combine(today, datetime.min.time()) + timedelta(days=1)
                 )
             result = query.first()
             return int(result.points or 0) if result else 0
@@ -315,18 +320,16 @@ class LeaderboardService:
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             )
             if period == 'daily' and date_filter:
-                query = query.filter(func.date(UserProgress.tarih) == date_filter)
-            elif period == 'weekly' and date_filter:
-                today = self.current_time.date()
+                d_start = datetime.combine(date_filter, datetime.min.time())
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= d_start,
+                    UserProgress.tarih < d_start + timedelta(days=1)
                 )
-            elif period == 'monthly' and date_filter:
+            elif period in ('weekly', 'monthly') and date_filter:
                 today = self.current_time.date()
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= datetime.combine(date_filter, datetime.min.time()),
+                    UserProgress.tarih < datetime.combine(today, datetime.min.time()) + timedelta(days=1)
                 )
             province_stats = query.group_by(
                 User.id, User.username
@@ -357,18 +360,16 @@ class LeaderboardService:
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             )
             if period == 'daily' and date_filter:
-                query = query.filter(func.date(UserProgress.tarih) == date_filter)
-            elif period == 'weekly' and date_filter:
-                today = self.current_time.date()
+                d_start = datetime.combine(date_filter, datetime.min.time())
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= d_start,
+                    UserProgress.tarih < d_start + timedelta(days=1)
                 )
-            elif period == 'monthly' and date_filter:
+            elif period in ('weekly', 'monthly') and date_filter:
                 today = self.current_time.date()
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= datetime.combine(date_filter, datetime.min.time()),
+                    UserProgress.tarih < datetime.combine(today, datetime.min.time()) + timedelta(days=1)
                 )
             school_stats = query.group_by(
                 User.id, User.username
@@ -399,18 +400,16 @@ class LeaderboardService:
                 UserProgress.activity_type == ActivityType.QUESTION_SOLVING
             )
             if period == 'daily' and date_filter:
-                query = query.filter(func.date(UserProgress.tarih) == date_filter)
-            elif period == 'weekly' and date_filter:
-                today = self.current_time.date()
+                d_start = datetime.combine(date_filter, datetime.min.time())
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= d_start,
+                    UserProgress.tarih < d_start + timedelta(days=1)
                 )
-            elif period == 'monthly' and date_filter:
+            elif period in ('weekly', 'monthly') and date_filter:
                 today = self.current_time.date()
                 query = query.filter(
-                    func.date(UserProgress.tarih) >= date_filter,
-                    func.date(UserProgress.tarih) <= today
+                    UserProgress.tarih >= datetime.combine(date_filter, datetime.min.time()),
+                    UserProgress.tarih < datetime.combine(today, datetime.min.time()) + timedelta(days=1)
                 )
             class_stats = query.group_by(
                 User.id, User.username

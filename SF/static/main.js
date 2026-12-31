@@ -65,8 +65,7 @@ const {
 	Underline
 } = window.CKEDITOR;
 
-const LICENSE_KEY =
-	'eyJhbGciOiJFUzI1NiJ9.eyJleHAiOjE3Nzk0OTQzOTksImp0aSI6IjdlMmY5ZTBjLTJjM2EtNDRkNi05Nzg2LTRmMjAxMjM0NGUwNyIsInVzYWdlRW5kcG9pbnQiOiJodHRwczovL3Byb3h5LWV2ZW50LmNrZWRpdG9yLmNvbSIsImRpc3RyaWJ1dGlvbkNoYW5uZWwiOlsiY2xvdWQiLCJkcnVwYWwiXSwiZmVhdHVyZXMiOlsiRFJVUCIsIkJPWCIsIkUyUCIsIkUyVyJdLCJ2YyI6ImY2ZmIwY2RjIn0.oqNOWx-TRemH7O6l_4wTpIgxZnR_HtfCdDwpKWFXy8u8F7BYxr70OBphNAWwre38UQytlx9t8VwkbW_Qe7gXJw';
+const LICENSE_KEY = 'GPL';
 
 const editorConfig = {
 	toolbar: {

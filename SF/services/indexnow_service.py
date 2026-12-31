@@ -323,42 +323,47 @@ class IndexNowService:
 
     @classmethod
     def get_all_public_urls(cls, db_session=None) -> list[str]:
-        """Tüm yayındaki sınıf, ders ve içerik URL'lerini veritabanından topla"""
+        """Tüm yayındaki kanonik sınıf ve içerik URL'lerini veritabanından topla (thin sınıflar hariç)"""
+        from SF import db
         from SF.models import Sinif, Ders, Unite, Icerik
 
         base_url = cls.get_base_url()
         urls = []
 
         try:
-            # 1. Sınıflar
+            # Sınıfların içerik sayılarını tek sorguda al (noindex ince sınıfları hariç tut)
+            counts_rows = (
+                db.session.query(Sinif.id, db.func.count(Icerik.id))
+                .join(Ders, Ders.sinif_id == Sinif.id)
+                .join(Unite, Unite.ders_id == Ders.id)
+                .join(Icerik, Icerik.unite_id == Unite.id)
+                .group_by(Sinif.id)
+                .all()
+            )
+            counts = {sid: cnt for sid, cnt in counts_rows}
+
+            # 1. Sınıflar (en az 5 içeriği olanlar)
             siniflar = Sinif.query.filter(Sinif.slug.isnot(None)).all()
             for s in siniflar:
-                if s.slug:
+                if s.slug and counts.get(s.id, 0) >= 5:
                     urls.append(f"{base_url}/{s.slug}")
 
-            # 2. Dersler
-            dersler = Ders.query.join(Sinif, Ders.sinif_id == Sinif.id).all()
-            for d in dersler:
-                if d.sinif and d.sinif.slug and d.slug:
-                    urls.append(f"{base_url}/{d.sinif.slug}/{d.slug}")
-
-            # 3. İçerikler
-            icerikler = Icerik.query.join(Unite, Icerik.unite_id == Unite.id)\
-                .join(Ders, Unite.ders_id == Ders.id)\
-                .join(Sinif, Ders.sinif_id == Sinif.id).all()
-
-            for ic in icerikler:
-                try:
-                    unite = ic.unite
-                    ders = unite.ders if unite else None
-                    sinif = ders.sinif if ders else None
-                    if (sinif and sinif.slug and 
-                        ders and ders.slug and 
-                        unite and unite.slug and 
-                        ic.slug):
-                        urls.append(f"{base_url}/{sinif.slug}/{ders.slug}/{unite.slug}/{ic.slug}")
-                except Exception:
-                    continue
+            # 2. İçerikler (tek JOIN sorgusu — N+1 önlenir)
+            icerik_rows = (
+                db.session.query(Sinif.slug, Ders.slug, Unite.slug, Icerik.slug)
+                .join(Ders, Ders.sinif_id == Sinif.id)
+                .join(Unite, Unite.ders_id == Ders.id)
+                .join(Icerik, Icerik.unite_id == Unite.id)
+                .filter(
+                    Sinif.slug.isnot(None),
+                    Ders.slug.isnot(None),
+                    Unite.slug.isnot(None),
+                    Icerik.slug.isnot(None),
+                )
+                .all()
+            )
+            for s_slug, d_slug, u_slug, i_slug in icerik_rows:
+                urls.append(f"{base_url}/{s_slug}/{d_slug}/{u_slug}/{i_slug}")
 
         except Exception as e:
             logger.error(f"Tüm URL'leri toplarken hata: {str(e)}")

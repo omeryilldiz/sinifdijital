@@ -45,3 +45,7 @@ SF/static/soru_uploads/
 SF/static/video_uploads/
 SF/static/cozum_uploads/
 SF/static/pdf_uploads/
+
+# Mobil uygulama ve tek seferlik veri dosyaları (web build'e dahil edilmez)
+mobile/
+turkiye_ozel_okullar.csv

@@ -153,18 +153,18 @@
                             </td>
                             <td>
                                 <a href="{{ url_for('tekil_soru', sinif_slug=sinif.slug, ders_slug=ders.slug, soru_id=sonuc.soru_id) }}" class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-redo"></i> Tekrar Çöz
+                                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Tekrar Çöz
                                 </a>
                                 
                                 {% if sonuc.video_path %}
                                 <button type="button" class="btn btn-sm btn-outline-success ms-1" data-bs-toggle="modal" data-bs-target="#videoModal{{ sonuc.soru_id }}">
-                                    <i class="fas fa-play-circle"></i> Video
+                                    <i class="bi bi-play-circle-fill" aria-hidden="true"></i> Video
                                 </button>
                                 {% endif %}
                                 
                                 {% if sonuc.cozum_resim %}
                                 <button type="button" class="btn btn-sm btn-outline-info ms-1" data-bs-toggle="modal" data-bs-target="#resimModal{{ sonuc.soru_id }}">
-                                    <i class="fas fa-image"></i> Çözüm
+                                    <i class="bi bi-image" aria-hidden="true"></i> Çözüm
                                 </button>
                                 {% endif %}
                             </td>
@@ -185,7 +185,7 @@
             <div class="row mb-4">
                 <div class="col-12">
                     <div class="alert alert-info">
-                        <h6><i class="fas fa-calculator"></i> Net Sayısı Hesaplama</h6>
+                        <h6><i class="bi bi-calculator" aria-hidden="true"></i> Net Sayısı Hesaplama</h6>
                         <p class="mb-0">
                             <small class="text-muted">
                                 • Her doğru cevap: +1 net<br>
@@ -201,10 +201,10 @@
             <div class="mt-4 text-center">
                 <a href="{{ url_for('soru_coz', sinif_slug=sinif.slug if sinif else '', ders_slug=ders.slug if ders else '') }}" 
                    class="btn btn-primary me-2">
-                    <i class="fas fa-plus"></i> Yeni Test Çöz
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Yeni Test Çöz
                 </a>
                 <a href="{{ url_for('home') }}" class="btn btn-secondary">
-                    <i class="fas fa-home"></i> Ana Sayfaya Dön
+                    <i class="bi bi-house-fill" aria-hidden="true"></i> Ana Sayfaya Dön
                 </a>
             </div>
         </div>
@@ -256,7 +256,7 @@
                          class="img-fluid" style="max-height: 70vh;" alt="Soru çözümü" decoding="async"
                          onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
                     <div style="display: none;" class="alert alert-danger">
-                        <i class="fas fa-exclamation-triangle"></i> Resim yüklenemedi!
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Resim yüklenemedi!
                         <small class="d-block mt-2">Dosya: {{ sonuc.cozum_resim }}</small>
                     </div>
                 </div>

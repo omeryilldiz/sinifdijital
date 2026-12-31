@@ -38,20 +38,24 @@ class QueryLogger:
         @event.listens_for(db_engine, "before_cursor_execute")
         def receive_before_cursor_execute(conn, cursor, statement, parameters, context, executemany):
             # Sorgu başlangıcının zamanını kaydet
-            conn.info.setdefault('query_start_time', []).append(time.time())
+            conn.info.setdefault('query_start_time', []).append(time.perf_counter())
         
         @event.listens_for(db_engine, "after_cursor_execute")
         def receive_after_cursor_execute(conn, cursor, statement, parameters, context, executemany):
             # Sorgu süresini hesapla
             try:
-                start_time = conn.info['query_start_time'].pop(-1)
-                total_time = time.time() - start_time
+                times = conn.info.get('query_start_time')
+                if not times:
+                    return
+                start_time = times.pop(-1)
+                total_time = time.perf_counter() - start_time
+                param_summary = f"[{len(parameters)} params]" if hasattr(parameters, '__len__') else "[REDACTED]"
                 
-                # Query kaydını oluştur
+                # Query kaydını oluştur (ham parametreler maskelenir)
                 query_record = {
                     'timestamp': datetime.utcnow().isoformat(),
                     'statement': statement,
-                    'parameters': parameters,
+                    'parameters': param_summary,
                     'execution_time': round(total_time, 4),
                     'slow': total_time >= self.slow_query_threshold
                 }
@@ -69,12 +73,17 @@ class QueryLogger:
                 # Yavaş sorguları log et
                 if query_record['slow']:
                     self.logger.warning(
-                        f"SLOW QUERY ({total_time:.4f}s): {statement[:100]}... "
-                        f"Params: {str(parameters)[:100]}"
+                        f"SLOW QUERY ({total_time:.4f}s): {statement[:100]}... {param_summary}"
                     )
                 
             except Exception as e:
                 self.logger.error(f"Query logging error: {str(e)}")
+
+        @event.listens_for(db_engine, "handle_error")
+        def receive_handle_error(exception_context):
+            conn = getattr(exception_context, 'connection', None)
+            if conn is not None and 'query_start_time' in conn.info and conn.info['query_start_time']:
+                conn.info['query_start_time'].pop(-1)
     
     def get_stats(self) -> dict:
         """Genel istatistikleri döndür"""

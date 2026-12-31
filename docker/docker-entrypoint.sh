@@ -72,25 +72,11 @@ fi
 
 echo "=== Environment Setup Complete ==="
 
-# Write environment variables to a file that will be sourced by gunicorn
-cat > /tmp/app_env.sh <<EOF
-export SECRET_KEY="$SECRET_KEY"
-export DATABASE_URL="$DATABASE_URL"
-export REDIS_URL="$REDIS_URL"
-export POSTGRES_PASSWORD="$POSTGRES_PASSWORD"
-export GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
-export GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
-export MAIL_PASSWORD="$MAIL_PASSWORD"
-export EMERGENCY_RECOVERY_PASSWORD="$EMERGENCY_RECOVERY_PASSWORD"
-EOF
-chmod 600 /tmp/app_env.sh
+mkdir -p /app/SF/static/homepage_slides /app/SF/static/avatars /var/log/gunicorn
+chown -R appuser:appuser /app/SF/static/homepage_slides /app/SF/static/avatars /var/log/gunicorn
 
 echo "Running database migrations..."
-source /tmp/app_env.sh
 gosu appuser flask db upgrade && echo "✓ Database migrations applied" || echo "⚠ Migration failed or already up to date"
 
 echo "Running application..."
-
-# Source the env vars and then exec the command
-source /tmp/app_env.sh
-exec "$@"
+exec gosu appuser "$@"

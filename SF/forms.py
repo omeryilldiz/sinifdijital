@@ -116,11 +116,11 @@ class AdminRegisterForm(FlaskForm):
         DataRequired(message='Email gereklidir'),
         Email(message='Geçerli bir email adresi girin')
     ])
-    password = PasswordField('Şifre', validators=[
-        DataRequired(message='Şifre gereklidir')
+    password = PasswordField('Yeni Şifre (Opsiyonel)', validators=[
+        Optional()
     ])
-    confirm_password = PasswordField('Şifre Tekrar', validators=[
-        DataRequired(message='Şifre tekrarı gereklidir'),
+    confirm_password = PasswordField('Yeni Şifre Tekrar', validators=[
+        Optional(),
         EqualTo('password', message='Şifreler eşleşmiyor')
     ])
     submit = SubmitField('Kayıt Ol')
@@ -144,11 +144,11 @@ class AdminEditForm(FlaskForm):
         DataRequired(message='Email gereklidir'),
         Email(message='Geçerli bir email adresi girin')
     ])
-    password = PasswordField('Şifre', validators=[
-        DataRequired(message='Şifre gereklidir')
+    password = PasswordField('Yeni Şifre (Opsiyonel)', validators=[
+        Optional()
     ])
-    confirm_password = PasswordField('Şifre Tekrar', validators=[
-        DataRequired(message='Şifre tekrarı gereklidir'),
+    confirm_password = PasswordField('Yeni Şifre Tekrar', validators=[
+        Optional(),
         EqualTo('password', message='Şifreler eşleşmiyor')
     ])
     submit = SubmitField('Güncelle')

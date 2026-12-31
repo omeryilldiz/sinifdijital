@@ -111,23 +111,6 @@ class QueryOptimizer:
         ).order_by(UserProgress.tarih.desc()).limit(limit)
     
     @staticmethod
-    def get_messages_optimized(user_id, limit=50, unread_only=False):
-        """Optimize edilmiş mesaj listesi"""
-        query = db.session.query(Message).options(
-            joinedload(Message.sender).load_only(
-                User.id, User.username, User.first_name, User.last_name
-            )
-        ).filter(
-            Message.receiver_id == user_id,
-            Message.is_deleted == False
-        )
-        
-        if unread_only:
-            query = query.filter(Message.read_at.is_(None))
-        
-        return query.order_by(Message.sent_at.desc()).limit(limit)
-    
-    @staticmethod
     def get_user_wrong_questions(user_id, limit=10):
         """Yanlış çözülen sorular optimize edilmiş"""
         return db.session.query(UserProgress).options(

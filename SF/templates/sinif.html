@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 
-{% block title %}{{ sinif.sinif }}. Sınıf Dersleri ve Konu Anlatımları | Sınıf Dijital{% endblock %}
-{% block meta_description %}{{ sinif.sinif }}. Sınıf dersleri, üniteleri, detaylı konu anlatımları, ders notları ve çözümlü test soruları Sınıf Dijital'de.{% endblock %}
-{% block og_title %}{{ sinif.sinif }}. Sınıf Dersleri - Sınıf Dijital{% endblock %}
-{% block og_description %}{{ sinif.sinif }}. Sınıf dersleri — tüm dersler, konu anlatımları ve çalışma materyalleri.{% endblock %}
-{% block twitter_title %}{{ sinif.sinif }}. Sınıf Dersleri - Sınıf Dijital{% endblock %}
-{% block twitter_description %}{{ sinif.sinif }}. Sınıf dersleri — tüm dersler, konu anlatımları ve çalışma materyalleri.{% endblock %}
+{% block title %}{{ sinif.sinif }} Dersleri ve Konu Anlatımları | Sınıf Dijital{% endblock %}
+{% block meta_description %}{{ sinif.sinif }} dersleri, üniteleri, detaylı konu anlatımları, ders notları ve çözümlü test soruları Sınıf Dijital'de.{% endblock %}
+{% block og_title %}{{ sinif.sinif }} Dersleri - Sınıf Dijital{% endblock %}
+{% block og_description %}{{ sinif.sinif }} dersleri — tüm dersler, konu anlatımları ve çalışma materyalleri.{% endblock %}
+{% block twitter_title %}{{ sinif.sinif }} Dersleri - Sınıf Dijital{% endblock %}
+{% block twitter_description %}{{ sinif.sinif }} dersleri — tüm dersler, konu anlatımları ve çalışma materyalleri.{% endblock %}
 {% block robots_meta %}{% if is_thin_class %}noindex, follow{% else %}{{ super() }}{% endif %}{% endblock %}
 
 {% block head %}
@@ -16,7 +16,7 @@
   "@type": "BreadcrumbList",
   "itemListElement": [
     {"@type": "ListItem", "position": 1, "name": "Ana Sayfa", "item": "{{ canonical_base_url() }}/"},
-    {"@type": "ListItem", "position": 2, "name": "{{ sinif.sinif }}. Sınıf", "item": "{{ canonical_base_url() }}{{ request.path }}"}
+    {"@type": "ListItem", "position": 2, "name": "{{ sinif.sinif }}", "item": "{{ canonical_base_url() }}{{ request.path }}"}
   ]
 }
 </script>
@@ -326,8 +326,6 @@ body {
     
     function logPerformance() {
         const loadTime = performance.now() - perfData.startTime;
-        console.log(`📊 Sayfa yükleme süresi: ${loadTime.toFixed(2)}ms`);
-        console.log(`📊 Kart sayısı: ${perfData.cardsLoaded}`);
     }
     
     // Optimized DOM ready
@@ -340,7 +338,6 @@ body {
     }
     
     domReady(function() {
-        console.log('📚 Sınıf sayfası hazır');
         
         // Count cards for performance tracking
         const cards = document.querySelectorAll('.card');

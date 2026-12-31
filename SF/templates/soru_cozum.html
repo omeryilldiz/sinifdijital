@@ -310,7 +310,6 @@
             // Aynı şıkka tekrar tıklanınca seçimi kaldır (boş bırak)
             answerInput.value = '';
             button.blur();
-            console.log(`Soru ${questionId}: seçim kaldırıldı (boş)`);
             return;
         }
 
@@ -318,7 +317,6 @@
         button.classList.add('selected');
         answerInput.value = answer;
         
-        console.log(`Soru ${questionId}: ${answer} seçildi`);
     }
 
     // ✅ YENİLENMİŞ: Soru geçişlerinde süre kaydetme
@@ -329,7 +327,6 @@
             questionTimes[currentQuestion] = (questionTimes[currentQuestion] || 0) + timeSpent;
             questionVisitCount[currentQuestion] = (questionVisitCount[currentQuestion] || 0) + 1;
             
-            console.log(`Soru ${currentQuestion}: ${timeSpent}s eklendi, toplam: ${questionTimes[currentQuestion]}s`);
         }
 
         // Tüm soruları gizle
@@ -457,12 +454,9 @@
         });
         
         document.querySelectorAll('input[name^="cevaplar["]').forEach(input => {
-            console.log(`${input.name}: "${input.value}"`);
             if (!input.value) input.value = 'bos';
         });
         
-        console.log('Soru süreleri:', questionTimes);
-        console.log('Form gönderiliyor...');
         return true;
     };
     
@@ -492,7 +486,6 @@
                         this.style.background = 'rgba(255,255,255,0.7)';
                     }, 1000);
                     
-                    console.log(`Referans kodu kopyalandı: ${code}`);
                     
                 } catch (err) {
                     console.error('Kopyalama başarısız:', err);

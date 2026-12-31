@@ -44,28 +44,40 @@ class StatisticsService:
             total_attempts = (user_stats.correct_count or 0) + (user_stats.wrong_count or 0)
             success_rate = (user_stats.correct_count / total_attempts * 100) if total_attempts > 0 else 0
 
-            # Sıralama hesaplama
-            all_users = db.session.query(
-                UserProgress.user_id,
-                func.sum(UserProgress.dogru_sayisi).label('user_correct'),
-                func.sum(UserProgress.yanlis_sayisi).label('user_wrong')
-            ).filter(
-                UserProgress.activity_type == ActivityType.QUESTION_SOLVING
-            ).group_by(
-                UserProgress.user_id
-            ).having(
-                func.sum(UserProgress.dogru_sayisi + UserProgress.yanlis_sayisi) > 0
-            ).all()
+            # Sıralama hesaplama (300sn cache ile tüm kullanıcı taramasını azalt)
+            user_rates = None
+            try:
+                from SF import cache
+                user_rates = cache.get('global_user_success_rates_v1')
+            except Exception:
+                user_rates = None
 
-            # Kullanıcıları başarı oranına göre sırala
-            user_rates = []
-            for user in all_users:
-                total = (user.user_correct or 0) + (user.user_wrong or 0)
-                if total > 0:
-                    rate = (user.user_correct or 0) / total * 100
-                    user_rates.append({'user_id': user.user_id, 'rate': rate})
+            if user_rates is None:
+                all_users = db.session.query(
+                    UserProgress.user_id,
+                    func.sum(UserProgress.dogru_sayisi).label('user_correct'),
+                    func.sum(UserProgress.yanlis_sayisi).label('user_wrong')
+                ).filter(
+                    UserProgress.activity_type == ActivityType.QUESTION_SOLVING
+                ).group_by(
+                    UserProgress.user_id
+                ).having(
+                    func.sum(UserProgress.dogru_sayisi + UserProgress.yanlis_sayisi) > 0
+                ).all()
 
-            user_rates.sort(key=lambda x: x['rate'], reverse=True)
+                user_rates = []
+                for user in all_users:
+                    total = (user.user_correct or 0) + (user.user_wrong or 0)
+                    if total > 0:
+                        rate = (user.user_correct or 0) / total * 100
+                        user_rates.append({'user_id': user.user_id, 'rate': rate})
+
+                user_rates.sort(key=lambda x: x['rate'], reverse=True)
+                try:
+                    from SF import cache
+                    cache.set('global_user_success_rates_v1', user_rates, timeout=300)
+                except Exception:
+                    pass
             user_position = next((i + 1 for i, user in enumerate(user_rates) 
                                 if user['user_id'] == self.user_id), len(user_rates))
             

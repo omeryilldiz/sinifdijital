@@ -11,6 +11,24 @@
 {% block head %}
 {{ super() }}
 <meta name="csrf-token" content="{{ csrf_token() }}">
+<script>
+window.MathJax = {
+    tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        packages: {'[+]': ['ams', 'mathtools']},
+        processEscapes: true,
+        processEnvironments: true
+    },
+    loader: {
+        load: ['[tex]/ams', '[tex]/mathtools']
+    },
+    options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+    }
+};
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -621,7 +639,6 @@ function refreshCSRFToken() {
   if (newToken && newToken !== csrfToken) {
     csrfToken = newToken;
     window.csrfToken = csrfToken;
-    console.log('[Timer] 🔄 CSRF Token yenilendi:', csrfToken.substring(0, 20) + '...');
     return true;
   }
   return false;
@@ -631,7 +648,6 @@ function refreshCSRFToken() {
 if (!csrfToken) {
   console.error('[Timer] ❌ CSRF Token bulunamadı! Meta tag kontrol edin.');
 } else {
-  console.log('[Timer] ✅ CSRF Token yüklendi:', csrfToken.substring(0, 20) + '...');
 }
 
 (function () {
@@ -645,11 +661,9 @@ if (!csrfToken) {
   const isAuthenticated = '{{ current_user.is_authenticated }}' === 'True';
 
   if (!CONTENT_ID || !isAuthenticated) {
-    console.warn('[Timer] Content ID veya authentication eksik');
     return;
   }
 
-  console.log('[Timer] ✅ Timer başlatılıyor... Content ID:', CONTENT_ID);
 
   let accumulatedSeconds = 0;
   let lastTick = Date.now();
@@ -668,7 +682,6 @@ if (!csrfToken) {
       activity_type: 'content_reading'
     });
     localStorage.setItem('sureBuffer', JSON.stringify(buffer));
-    console.log('[Timer] Buffer updated:', seconds + 's added, total:', buffer.length, 'items');
   }
 
   function flushBuffer() {
@@ -678,11 +691,9 @@ if (!csrfToken) {
     }
     let buffer = JSON.parse(localStorage.getItem('sureBuffer') || '[]');
     if (!buffer.length) {
-      console.log('[Timer] Buffer boş, gönderme yapılmadı');
       return;
     }
     
-    console.log('[Timer] Buffer flush başlıyor...', buffer.length, 'items');
     
     // ✅ Her flush'tan önce token'ı güncelle
     refreshCSRFToken();
@@ -696,11 +707,9 @@ if (!csrfToken) {
       body: JSON.stringify({ buffer: buffer })
     })
     .then(r => {
-      console.log('[Timer] Response status:', r.status);
       
       // ✅ 400 CSRF hatası - buffer temizle ve token yenile
       if (r.status === 400) {
-        console.warn('[Timer] ⚠️ 400 CSRF Error - Buffer temizleniyor, token yenileniyor');
         localStorage.removeItem('sureBuffer');
         refreshCSRFToken();
         return Promise.reject('CSRF validation failed - retrying...');
@@ -720,9 +729,7 @@ if (!csrfToken) {
       return r.json();
     })
     .then(d => {
-      console.log('[Timer] Response data:', d);
       if (d?.status === 'success' || d?.success) {
-        console.log('[Timer] ✅ Buffer successfully flushed');
         localStorage.removeItem('sureBuffer');
       }
     })
@@ -735,7 +742,6 @@ if (!csrfToken) {
     if (timerInterval) {
       clearInterval(timerInterval);
       timerInterval = null;
-      console.log('[Timer] Timer stopped');
     }
   }
 
@@ -760,7 +766,6 @@ if (!csrfToken) {
   function startTimer() {
     stopTimer();
     timerInterval = setInterval(tick, 1000);
-    console.log('[Timer] Timer started');
   }
 
   if (document.readyState === 'loading') {
@@ -821,15 +826,12 @@ if (!csrfToken) {
       if (success) {
         // ✅ Başarılı olmuşsa buffer'ı temizle
         localStorage.removeItem('sureBuffer');
-        console.log('[Timer] ✅ sendBeacon başarılı - buffer temizlendi');
       } else {
         // ⚠️ Başarısız olmuşsa buffer'da kalıyor (retry için)
-        console.warn('[Timer] ⚠️ sendBeacon başarısız - buffer korunuyor');
         // Buffer localStorage'da kalıyor, sonraki sayfa ziyaretinde retry edilecek
       }
     } else {
       // Fallback: normal fetch kullan
-      console.log('[Timer] sendBeacon desteklenmiyor, flushBuffer kullanılıyor');
       flushBuffer();
     }
   });
@@ -837,7 +839,6 @@ if (!csrfToken) {
   function markContentAsRead() {
     if (authLost || isMarkedAsRead) return;
     isMarkedAsRead = true;
-    console.log('[Timer] Marking content as read...');
     
     // ✅ Token'ı güncelle
     refreshCSRFToken();
@@ -849,7 +850,6 @@ if (!csrfToken) {
     .then(r => {
       // ✅ 400 CSRF hatası
       if (r.status === 400) {
-        console.warn('[Timer] ⚠️ 400 CSRF Error - Token yenileniyor');
         refreshCSRFToken();
         isMarkedAsRead = false; // Retry etmesine izin ver
         return Promise.reject('CSRF validation failed');
@@ -864,7 +864,6 @@ if (!csrfToken) {
       return r.ok ? r.json() : Promise.reject(r);
     })
     .then(d => {
-      console.log('[Timer] Content marked as read');
       if (d?.success || d?.status === 'success') {
         if (typeof window.markSidebarContentRead === 'function') {
           window.markSidebarContentRead(CONTENT_ID);

@@ -4,8 +4,8 @@ import logging
 
 from SF.config import Config, load_environment
 
-# OAuth güvenlik: Sadece development modunda HTTP'ye izin ver
-if os.environ.get('FLASK_ENV') != 'production':
+# OAuth güvenlik: Sadece development modunda HTTP'ye izin ver (fail-closed)
+if os.environ.get('FLASK_ENV') == 'development':
     os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'
 
 from flask import Flask, request
@@ -168,11 +168,13 @@ limiter = Limiter(
 )
 
 # Redis client for monitoring/logging (used by rate-limit admin tools)
+redis_ping_ok = False
 try:
     redis_client = redis.Redis.from_url(app.config.get('REDIS_URL', os.environ.get('REDIS_URL', 'redis://localhost:6379/0')), decode_responses=True)
     # quick ping to verify connection (fail quietly)
     try:
         redis_client.ping()
+        redis_ping_ok = True
         app.logger.info('Redis client connected for rate-limit monitoring')
     except Exception:
         app.logger.warning('Redis client could not ping server (monitoring disabled)')
@@ -181,6 +183,8 @@ except Exception:
     app.logger.warning('Redis client not available; rate-limit monitoring disabled')
 
 try:
+    if not redis_ping_ok:
+        raise ConnectionError('Redis ping failed')
     redis_url = app.config.get('REDIS_URL') or os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
     cache = Cache(app, config={
         'CACHE_TYPE': 'RedisCache',

@@ -8,7 +8,7 @@ Disallow: /admin/
 Disallow: /login
 Disallow: /register
 Disallow: /logout
-Disallow: /dashboard/
+Disallow: /dashboard
 Disallow: /complete_profile
 Disallow: /profile
 Disallow: /istatistikler
@@ -31,7 +31,7 @@ Disallow: /resend-verification
 Disallow: /health
 Disallow: /upload
 Disallow: /test-google-config
-Disallow: /test-smtp-config
+Disallow: /api/test-smtp
 
 # Sitemap Index (tüm alt sitemap'leri referans eder)
 Sitemap: https://sinifdijital.com/sitemap.xml

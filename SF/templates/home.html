@@ -3,6 +3,33 @@
 {% block title %}Sınıf Dijital | Ortaokul, Lise, LGS ve YKS Ders Notları ve Testler{% endblock %}
 {% block meta_description %}Ortaokul, lise, LGS ve YKS (TYT-AYT) öğrencileri için ücretsiz konu anlatımları, PDF ders notları, çözümlü test soruları ve YouTube ders videoları Sınıf Dijital'de.{% endblock %}
 
+{% block head %}
+{{ super() }}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "EducationalOrganization",
+      "name": "Sınıf Dijital",
+      "url": "{{ canonical_base_url() }}/",
+      "logo": "{{ canonical_base_url() }}/static/og-image.jpg",
+      "sameAs": [
+        "https://www.youtube.com/channel/UCWvOYDuj7LzAPDDKQNFB5ig",
+        "https://www.instagram.com/sinif.dijital",
+        "https://www.facebook.com/profile.php?id=61583445061318"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "name": "Sınıf Dijital",
+      "url": "{{ canonical_base_url() }}/"
+    }
+  ]
+}
+</script>
+{% endblock %}
+
 {% block styles %}
 {{ super() }}
 <style>

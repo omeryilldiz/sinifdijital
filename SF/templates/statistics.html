@@ -577,16 +577,13 @@ document.addEventListener('DOMContentLoaded', function() {
             var genel_istatistikler = null;
             try {
                 var rawData = '{{ genel_istatistikler | tojson | safe }}';
-                console.log('Raw data:', rawData);
                 if (rawData && rawData !== 'null' && rawData !== 'None') {
                     genel_istatistikler = JSON.parse(rawData);
                 }
             } catch (parseError) {
-                console.warn('JSON parse hatası:', parseError);
                 genel_istatistikler = {};
             }
             
-            console.log('📊 İstatistik verisi:', genel_istatistikler);
 
             // Süreleri hesapla
             var contentTime = 0;
@@ -604,7 +601,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
 
-            console.log('Content Time:', contentTime, 'Question Time:', questionTime);
 
             var ctx = document.getElementById('activityPieChart');
             if (!ctx) {
@@ -665,7 +661,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 container.appendChild(msg);
             }
             
-            console.log('✅ Chart başarıyla oluşturuldu');
             
         } catch (error) {
             console.error('❌ Chart hatası:', error);

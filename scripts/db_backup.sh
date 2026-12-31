@@ -24,18 +24,17 @@ TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 FILENAME="sfdb-${TIMESTAMP}.sql.gz"
 OUTPATH="$BACKUP_DIR/$FILENAME"
 
-if [ -z "${DATABASE_URL:-}" ]; then
-  echo "DATABASE_URL not set. Aborting." >&2
-  exit 1
-fi
-
 echo "Starting DB backup to $OUTPATH"
 
-# Use pg_dump with connection string and gzip
-if command -v pg_dump >/dev/null 2>&1; then
+# Docker (sf-db-1) veya yerel pg_dump ile yedek al
+if [ -n "${DATABASE_URL:-}" ] && command -v pg_dump >/dev/null 2>&1; then
   pg_dump "$DATABASE_URL" | gzip > "$OUTPATH"
+elif command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -q '^sf-db-1$'; then
+  PG_USER="${POSTGRES_USER:-sfuser}"
+  PG_DB="${POSTGRES_DB:-sfdb}"
+  docker exec sf-db-1 pg_dump -U "$PG_USER" "$PG_DB" | gzip > "$OUTPATH"
 else
-  echo "pg_dump not found in PATH" >&2
+  echo "Neither DATABASE_URL+pg_dump nor running sf-db-1 container found. Aborting." >&2
   exit 1
 fi
 

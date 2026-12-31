@@ -115,7 +115,7 @@ class User(db.Model, UserMixin):
             '5': '5_sinif',
             '6': '6_sinif',
             '7': '7_sinif',
-           
+            '8': 'lgs_grubu',
             'LGS': 'lgs_grubu',
             '9': '9_sinif',
             '10': '10_sinif',

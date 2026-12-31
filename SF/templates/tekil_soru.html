@@ -1,4 +1,6 @@
 {% extends "layout.html" %}
+{% block title %}{{ sinif.sinif if sinif else '' }} {{ ders.ders_adi if ders else '' }} Soru Çözümü | Sınıf Dijital{% endblock %}
+{% block meta_description %}{{ sinif.sinif if sinif else '' }} {{ ders.ders_adi if ders else '' }} çözümlü örnek soru, video ve görsel çözümü Sınıf Dijital'de.{% endblock %}
 {% block content %}
 <style>
     .question-image-container {

@@ -1,4 +1,6 @@
 {% extends "layout.html" %}
+{% block title %}{{ sinif.sinif if sinif else '' }} {{ ders.ders_adi if ders else '' }} Test Soruları | Sınıf Dijital{% endblock %}
+{% block meta_description %}{{ sinif.sinif if sinif else '' }} {{ ders.ders_adi if ders else '' }} ünite ve konu bazlı ücretsiz online test soruları ve çözümleri Sınıf Dijital'de.{% endblock %}
 
 {% block styles %}
 {{ super() }}
@@ -545,7 +547,6 @@ body {
     
     // Initialize
     document.addEventListener('DOMContentLoaded', function() {
-        console.log('📝 Soru formu hazır');
         
         // Set initial state - artık ünite zorunlu değil
         submitBtn.disabled = !adetInput.value;

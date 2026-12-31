@@ -75,10 +75,14 @@ class Config:
     
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # ✅ Session Configuration (CSRF token için gerekli)
-    SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'False') == 'True'
+    # ✅ Session & Remember Cookie Configuration
+    _default_secure_cookie = 'True' if os.environ.get('FLASK_ENV') == 'production' else 'False'
+    SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', _default_secure_cookie) == 'True'
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = os.environ.get('SESSION_COOKIE_SAMESITE', 'Lax')
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = SESSION_COOKIE_SAMESITE
     PERMANENT_SESSION_LIFETIME = timedelta(hours=1)
     
     # ✅ CSRF Configuration
@@ -117,7 +121,7 @@ class Config:
     
     # ✅ İzin verilen MIME türleri
     ALLOWED_IMAGE_MIMES = {
-        'image/jpeg', 'image/jpg', 'image/png', 'image/gif'
+        'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'
     }
     ALLOWED_PDF_MIMES = {'application/pdf'}
     
@@ -140,17 +144,17 @@ class Config:
     @staticmethod
     def get_database_engine_options():
         """Database tipine göre optimize edilmiş engine options"""
-        database_url = os.environ.get('DATABASE_URL', 'postgresql://sfuser:1174@localhost/sfdb')
+        database_url = Config.SQLALCHEMY_DATABASE_URI or os.environ.get('DATABASE_URL', '') or ''
         
         if database_url.startswith('postgresql'):
             return {
                 'poolclass': QueuePool,
                 'pool_size': int(os.environ.get('DATABASE_POOL_SIZE', 5)),
-                'max_overflow': int(os.environ.get('DATABASE_MAX_OVERFLOW', 10)),
+                'max_overflow': int(os.environ.get('DATABASE_MAX_OVERFLOW', 5)),
                 'pool_timeout': int(os.environ.get('DATABASE_POOL_TIMEOUT', 30)),
                 'pool_recycle': 1800,  # 30 minutes
                 'pool_pre_ping': True,
-                'pool_reset_on_return': 'commit',
+                'pool_reset_on_return': 'rollback',
                 'echo': os.environ.get('FLASK_ENV') == 'development',
                 'future': True,
                 'connect_args': {

@@ -4,8 +4,8 @@ import os
 bind = "0.0.0.0:5000"
 # Allow overriding worker count via env for low-memory containers
 workers = int(os.environ.get('GUNICORN_WORKERS', 2))  # Default 2, override via env
-worker_class = "gevent"
-worker_connections = 1000
+worker_class = "gthread"
+threads = int(os.environ.get('GUNICORN_THREADS', 4))
 max_requests = 1000
 max_requests_jitter = 100
 timeout = 30

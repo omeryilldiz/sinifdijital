@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% block robots_meta %}noindex, nofollow{% endblock %}
 
 {% block styles %}
 {{ super() }}
@@ -151,7 +152,7 @@
                                name="terms_accepted"
                                required>
                         <label class="form-check-label" for="terms_accepted">
-                            <a href="{{ url_for('kullanim') }}" target="_blank">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum. <span class="text-danger">*</span>
+                            <a href="{{ url_for('kullanim') }}" target="_blank" rel="noopener noreferrer">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum. <span class="text-danger">*</span>
                         </label>
                         {% if form.terms_accepted.errors %}
                             <div class="invalid-feedback d-block">
@@ -169,8 +170,8 @@
                                name="privacy_accepted"
                                required>
                         <label class="form-check-label" for="privacy_accepted">
-                            <a href="{{ url_for('gizlilik') }}" target="_blank">Gizlilik Politikası</a> ve
-                            <a href="{{ url_for('kvkk') }}" target="_blank">KVKK Aydınlatma Metni</a>'ni okudum, kabul ediyorum. <span class="text-danger">*</span>
+                            <a href="{{ url_for('gizlilik') }}" target="_blank" rel="noopener noreferrer">Gizlilik Politikası</a> ve
+                            <a href="{{ url_for('kvkk') }}" target="_blank" rel="noopener noreferrer">KVKK Aydınlatma Metni</a>'ni okudum, kabul ediyorum. <span class="text-danger">*</span>
                         </label>
                         {% if form.privacy_accepted.errors %}
                             <div class="invalid-feedback d-block">

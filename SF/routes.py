@@ -1,6 +1,6 @@
 from flask import render_template, redirect, url_for, flash, request, abort, jsonify, session, g, current_app, send_from_directory, make_response
 from SF import app, db, bcrypt, ALLOWED_EXTENSIONS, ALLOWED_PDF_EXTENSIONS, limiter, csrf
-from flask_wtf.csrf import validate_csrf
+from flask_wtf.csrf import validate_csrf, CSRFError
 from SF.forms import LoginForm, RegistrationForm, AdminLoginForm, AdminRegisterForm, AdminEditForm, SinifForm, DersForm, UniteForm, IcerikForm, SoruEkleForm, SoruEditForm, DersNotuForm, VideoForm, VideoEditForm, DersNotuEditForm, CompleteProfileForm, ProfileUpdateForm, StudentSearchForm, BulkActionForm, AdminStudentEditForm, PasswordResetRequestForm, PasswordResetForm, HomepageSlideForm, ChangePasswordForm, ContactForm, AnnouncementForm
 from SF.services.security_service import SecurityService
 from SF.models import User, Sinif, Ders, Unite, Icerik, Soru, DersNotu, VideoIcerik, Province, District, School, SchoolType, UserProgress, ActivityType, Settings, HomepageSlide, create_slug, UserLoginLog, LogActionType, UserConsent, ConsentType
@@ -130,6 +130,9 @@ def sitemap_legal():
 @limiter.exempt
 def indexnow_key_verification(key):
     """IndexNow API key doğrulama dosyası"""
+    if not re.fullmatch(r'[A-Za-z0-9_-]{8,128}', key or ''):
+        abort(404)
+
     api_key = app.config.get('INDEXNOW_API_KEY')
     if api_key and key == api_key:
         response = app.response_class(
@@ -139,13 +142,14 @@ def indexnow_key_verification(key):
         )
         response.headers['Cache-Control'] = 'public, max-age=86400'
         return response
-    
-    # Static klasöründe bu isimde bir dosya varsa sun
+
+    # Sadece bilinen doğrulama dosyası static klasöründe varsa sun
     filename = f"{key}.txt"
-    filepath = os.path.join(app.static_folder, filename)
-    if os.path.isfile(filepath):
-        return send_from_directory(app.static_folder, filename, mimetype='text/plain')
-        
+    if filename not in ('ads.txt', 'robots.txt'):
+        filepath = os.path.join(app.static_folder, filename)
+        if os.path.isfile(filepath):
+            return send_from_directory(app.static_folder, filename, mimetype='text/plain')
+
     abort(404)
 
 
@@ -447,13 +451,17 @@ def send_protected_file(directory, filename):
 
 
 # 🔐 Admin Security Helpers
-def get_client_ip():
-    """Get client IP address (considering proxies)"""
-    if request.headers.get('X-Forwarded-For'):
-        return request.headers.get('X-Forwarded-For').split(',')[0].strip()
-    elif request.headers.get('X-Real-IP'):
-        return request.headers.get('X-Real-IP')
-    return request.remote_addr
+def _is_safe_redirect_url(target):
+    """Yalnızca uygulama içi göreli yönlendirmelere izin verir (Open Redirect engelleme)."""
+    if not target or not isinstance(target, str):
+        return False
+    target = target.strip()
+    if any(ch in target for ch in ('\r', '\n', '\\', '<', '>', '"', "'")):
+        return False
+    if not target.startswith('/') or target.startswith('//'):
+        return False
+    parsed = urlparse(target)
+    return parsed.scheme == '' and parsed.netloc == ''
 
 def log_honeypot_access():
     """Log suspicious admin panel access attempts"""
@@ -573,7 +581,7 @@ def test_smtp_config():
             app.logger.error(f"SMTP test error: {str(e)}")
             return jsonify({
                 'status': 'error',
-                'message': f'Test sırasında hata: {str(e)}'
+                'message': 'SMTP testi sırasında bir hata oluştu.'
             }), 500
     
     else:
@@ -880,6 +888,7 @@ def _prune_order_setting(settings_key, removed_id):
             Settings.set(settings_key, json.dumps(parsed))
             db.session.commit()
     except Exception:
+        db.session.rollback()
         pass
 
 
@@ -945,7 +954,11 @@ def inject_siniflar():
     def _get_siniflar():
         return get_ordered_siniflar()
 
-    siniflar = _get_siniflar()
+    try:
+        siniflar = _get_siniflar()
+    except Exception as e:
+        app.logger.warning(f"Sınıf cache hatası, DB fallback kullanılıyor: {str(e)}")
+        siniflar = get_ordered_siniflar()
     active_sinif = getattr(g, 'active_sinif', None)
     return dict(siniflar=siniflar, active_sinif=active_sinif)
 
@@ -1028,7 +1041,7 @@ def sinif(slug):
         sinif=sinif,
         dersler=dersler,
         is_thin_class=is_thin_class,
-        title=f"{sinif.sinif}. Sınıf",
+        title=sinif.sinif,
     )
 
 
@@ -1180,15 +1193,17 @@ def contact_redirect():
     return redirect('/iletisim', code=301)
 
 @app.route('/iletisim', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", key_func=lambda: get_remote_address())
 def contact():
     form = ContactForm()
     if form.validate_on_submit():
         try:
             # Admin email'ini .env'den al, fallback olarak contact adresini kullan
             admin_email = current_app.config.get('MAIL_CONTACT_SENDER', 'iletisim@sinifdijital.com')
+            clean_subject = re.sub(r'[\r\n]+', ' ', form.subject.data or '').strip()[:150]
             
             msg = MailMessage(
-                subject=f"Sınıf Dijital İletişim: {form.subject.data}",
+                subject=f"Sınıf Dijital İletişim: {clean_subject}",
                 recipients=[admin_email],
                 sender=admin_email,
                 body=f"""Gönderici: {form.name.data} ({form.email.data})
@@ -1658,6 +1673,7 @@ def icerik(sinif_slug, ders_slug, unite_slug, icerik_slug):
         )
     
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"İçerik görüntüleme hatası: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('İçerik yüklenirken bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.', 'danger')
@@ -1940,7 +1956,7 @@ def mark_content_read(icerik_id):
     except Exception as e:
         db.session.rollback()
         app.logger.error(f"Okundu kaydı hatası: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': 'Okundu bilgisi kaydedilirken bir hata oluştu.'}), 500
     
     
     
@@ -2290,6 +2306,7 @@ def soru_coz(sinif_slug, ders_slug):
         )
 
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Soru çözüm hatası: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Soru işlenirken bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.', 'danger')
@@ -2427,7 +2444,22 @@ def google_login_callback():
     user = User.query.filter_by(email=email).first()
     
     if user:
-        # Kullanıcı zaten kayıtlı, giriş yap
+        if user.role != 'user':
+            flash("Bu giriş yöntemi yalnızca öğrenci hesapları içindir.", "warning")
+            return redirect(url_for("login"))
+
+        if hasattr(user, 'is_active') and not user.is_active:
+            flash("Hesabınız devre dışı bırakılmış. Lütfen yönetici ile iletişime geçin.", "warning")
+            return redirect(url_for("login"))
+
+        if user.is_account_locked():
+            remaining = user.get_lock_remaining_time()
+            flash(f"Hesabınız geçici olarak kilitli. {remaining} dakika sonra tekrar deneyin.", "danger")
+            return redirect(url_for("login"))
+
+        user.reset_failed_login()
+        user.last_login = datetime.utcnow()
+        user.last_login_ip = get_client_ip()
         login_user(user)
         _queue_ga_event('login', {'method': 'google'})
         
@@ -2438,6 +2470,7 @@ def google_login_callback():
             success=True,
             details=f"Google OAuth ile giriş - IP: {get_client_ip()}"
         )
+        db.session.commit()
         
         flash(f"Hoş geldiniz {user.first_name or user.username}! Google hesabınızla giriş yaptınız.", "success")
     else:
@@ -2687,6 +2720,7 @@ def register():
         return render_template('register.html', form=form, title='Kayıt Ol')
         
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Register page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -2786,12 +2820,8 @@ def login():
                         flash(f'Hoş geldiniz {user.first_name}! Giriş başarılı.', 'success')
                         
                         next_page = request.args.get('next')
-                        if next_page:
-                            from urllib.parse import urlparse
-                            parsed_url = urlparse(next_page)
-                            if parsed_url.netloc == '' or parsed_url.netloc == request.host:
-                                if not any(char in next_page for char in ['<', '>', '"', "'", '&']):
-                                    return redirect(next_page)
+                        if _is_safe_redirect_url(next_page):
+                            return redirect(next_page)
                         
                         return redirect(url_for('home'))
                     else:
@@ -2821,6 +2851,7 @@ def login():
                     flash('Giriş başarısız. Lütfen e-mail ve şifrenizi kontrol edin.', 'danger')
                     
             except Exception as e:
+                db.session.rollback()
                 app.logger.error(f"Login database error: {str(e)}")
                 flash('Giriş sırasında bir hata oluştu. Lütfen daha sonra tekrar deneyiniz.', 'danger')
                 return redirect(url_for('login'))
@@ -2832,6 +2863,7 @@ def login():
         return render_template('login.html', title='Giriş Yap', form=form)
         
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Login page error: {str(e)}")
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
         return redirect(url_for('home'))
@@ -2888,6 +2920,7 @@ def change_password():
         return render_template('change_password.html', form=form, title='Şifre Değiştir')
         
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Change password page error: {str(e)}")
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
         return redirect(url_for('profile'))
@@ -3049,6 +3082,7 @@ def resend_verification():
     return redirect(url_for('dashboard'))
 
 @app.route('/reset_password', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", key_func=lambda: get_remote_address())
 def reset_password_request():
     form = PasswordResetRequestForm()
     
@@ -3114,6 +3148,7 @@ def reset_password_request():
 
 
 @app.route('/reset_password/<token>', methods=['GET', 'POST'])
+@limiter.limit("10 per minute", key_func=lambda: get_remote_address())
 def reset_password_token(token):
     """Şifre Sıfırlama - Token ile Yeni Şifre Belirleme + IP Loglama"""
     try:
@@ -3186,6 +3221,7 @@ def reset_password_token(token):
         return render_template('reset_password_form.html', form=form)
         
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Reset password token page error: {str(e)}")
         import traceback
         app.logger.error(traceback.format_exc())
@@ -3405,6 +3441,7 @@ def complete_profile():
                              no_school=no_school)
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Complete profile page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -3649,72 +3686,71 @@ def profile():
     
     
     
+_DASHBOARD_ENDPOINTS = {
+    'dashboard', 'istatistikler', 'profile', 'change_password',
+    'guclendirme_merkezi', 'ilerleme_patikasi'
+}
+
+
 @app.context_processor
 def inject_common_values():
-    if current_user.is_authenticated:
-        try:
-            # Kullanıcı adı oluştur
-            first_name = current_user.first_name or ""
-            last_name = current_user.last_name or ""
-            kullanici_adi = f"{first_name} {last_name}".strip() or current_user.username or "Kullanıcı"
+    if not current_user.is_authenticated or request.endpoint not in _DASHBOARD_ENDPOINTS:
+        return {}
+    try:
+        from sqlalchemy import case
+        first_name = current_user.first_name or ""
+        last_name = current_user.last_name or ""
+        kullanici_adi = f"{first_name} {last_name}".strip() or current_user.username or "Kullanıcı"
 
-            # Puanlar ve tarih aralıkları
-            today = datetime.utcnow().date()
-            week_start = datetime.utcnow() - timedelta(days=7)
-            month_start = datetime.utcnow() - timedelta(days=30)
+        now = datetime.utcnow()
+        today_start = datetime.combine(now.date(), datetime.min.time())
+        week_start = now - timedelta(days=7)
+        month_start = now - timedelta(days=30)
 
-            daily_points = db.session.query(func.sum(UserProgress.puan)).filter(
-                UserProgress.user_id == current_user.id,
-                UserProgress.puan.isnot(None),
-                func.date(UserProgress.tarih) == today
-            ).scalar() or 0
+        pts_row = db.session.query(
+            func.coalesce(func.sum(case((UserProgress.tarih >= today_start, UserProgress.puan), else_=0)), 0).label('daily'),
+            func.coalesce(func.sum(case((UserProgress.tarih >= week_start, UserProgress.puan), else_=0)), 0).label('weekly'),
+            func.coalesce(func.sum(case((UserProgress.tarih >= month_start, UserProgress.puan), else_=0)), 0).label('monthly'),
+            func.coalesce(func.sum(UserProgress.puan), 0).label('total'),
+        ).filter(
+            UserProgress.user_id == current_user.id,
+            UserProgress.puan.isnot(None)
+        ).first()
 
-            weekly_points = db.session.query(func.sum(UserProgress.puan)).filter(
-                UserProgress.user_id == current_user.id,
-                UserProgress.puan.isnot(None),
-                UserProgress.tarih >= week_start
-            ).scalar() or 0
-
-            monthly_points = db.session.query(func.sum(UserProgress.puan)).filter(
-                UserProgress.user_id == current_user.id,
-                UserProgress.puan.isnot(None),
-                UserProgress.tarih >= month_start
-            ).scalar() or 0
-
-            total_points = db.session.query(func.sum(UserProgress.puan)).filter(
-                UserProgress.user_id == current_user.id,
-                UserProgress.puan.isnot(None)
-            ).scalar() or 0
-
-            # Genel istatistikler
+        genel_istatistikler = None
+        stats_cache_key = f"user_common_stats_v1:{current_user.id}"
+        if cache:
+            try:
+                genel_istatistikler = cache.get(stats_cache_key)
+            except Exception:
+                genel_istatistikler = None
+        if genel_istatistikler is None:
             stats_service = StatisticsService(current_user.id)
             genel_istatistikler = stats_service.get_time_based_stats() or {}
+            if cache:
+                try:
+                    cache.set(stats_cache_key, genel_istatistikler, timeout=60)
+                except Exception:
+                    pass
 
-            # Leaderboard verilerini context processor'da çağırma - performans için sadece gerekli sayfalarda çağır
-            # leaderboard_service = LeaderboardService()
-            # leaderboard = leaderboard_service.get_student_leaderboard_data(current_user.id)
-
-            return {
-                'kullanici_adi': kullanici_adi,
-                'daily_points': int(daily_points),
-                'weekly_points': int(weekly_points),
-                'monthly_points': int(monthly_points),
-                'total_points': int(total_points),
-                'genel_istatistikler': genel_istatistikler,
-                # 'leaderboard': leaderboard  # Kaldırıldı - sadece gerekli sayfalarda çağır
-            }
-        except Exception as e:
-            app.logger.error(f"Context processor hatası: {str(e)}")
-            return {
-                'kullanici_adi': getattr(current_user, 'username', 'Kullanıcı'),
-                'daily_points': 0,
-                'weekly_points': 0,
-                'monthly_points': 0,
-                'total_points': 0,
-                'genel_istatistikler': {},
-                # 'leaderboard': {'weekly': {'general': {'my_rank': '?'}}}  # Kaldırıldı
-            }
-    return {}
+        return {
+            'kullanici_adi': kullanici_adi,
+            'daily_points': int(pts_row.daily or 0) if pts_row else 0,
+            'weekly_points': int(pts_row.weekly or 0) if pts_row else 0,
+            'monthly_points': int(pts_row.monthly or 0) if pts_row else 0,
+            'total_points': int(pts_row.total or 0) if pts_row else 0,
+            'genel_istatistikler': genel_istatistikler,
+        }
+    except Exception as e:
+        app.logger.error(f"Context processor hatası: {str(e)}")
+        return {
+            'kullanici_adi': getattr(current_user, 'username', 'Kullanıcı'),
+            'daily_points': 0,
+            'weekly_points': 0,
+            'monthly_points': 0,
+            'total_points': 0,
+            'genel_istatistikler': {},
+        }
 
 
 
@@ -4300,6 +4336,7 @@ def ilerleme_patikasi():
     
     
 @app.route('/api/check-password-strength', methods=['POST'])
+@limiter.limit("30 per minute", key_func=lambda: get_remote_address())
 @csrf.exempt  # Public API endpoint for password strength checking
 def check_password_strength():
     """
@@ -4361,23 +4398,33 @@ def api_user_weekly_progress():
     """Login olan kullanıcının son 7 gün doğru/yanlış istatistiklerini JSON olarak döndürür."""
     try:
         today = datetime.utcnow().date()
-        days = [(today - timedelta(days=i)) for i in range(6, -1, -1)]  # 7 gün: eski->yeni
+        start_day = today - timedelta(days=6)
+        start_dt = datetime.combine(start_day, datetime.min.time())
+
+        rows = (
+            db.session.query(
+                func.date(UserProgress.tarih).label('day'),
+                func.coalesce(func.sum(UserProgress.dogru_sayisi), 0).label('dogru'),
+                func.coalesce(func.sum(UserProgress.yanlis_sayisi), 0).label('yanlis'),
+            )
+            .filter(
+                UserProgress.user_id == current_user.id,
+                UserProgress.tarih >= start_dt,
+                UserProgress.activity_type == ActivityType.QUESTION_SOLVING,
+            )
+            .group_by(func.date(UserProgress.tarih))
+            .all()
+        )
+        day_map = {str(r.day): (int(r.dogru or 0), int(r.yanlis or 0)) for r in rows}
+
         result = []
-        for day in days:
-            dogru = db.session.query(func.sum(UserProgress.dogru_sayisi)).filter(
-                UserProgress.user_id == current_user.id,
-                func.date(UserProgress.tarih) == day,
-                UserProgress.activity_type == ActivityType.QUESTION_SOLVING
-            ).scalar() or 0
-            yanlis = db.session.query(func.sum(UserProgress.yanlis_sayisi)).filter(
-                UserProgress.user_id == current_user.id,
-                func.date(UserProgress.tarih) == day,
-                UserProgress.activity_type == ActivityType.QUESTION_SOLVING
-            ).scalar() or 0
+        for i in range(6, -1, -1):
+            day = today - timedelta(days=i)
+            dogru, yanlis = day_map.get(day.strftime('%Y-%m-%d'), (0, 0))
             result.append({
-                'day': day.strftime('%a'),  # 'Mon', 'Tue', ...
-                'dogru': int(dogru),
-                'yanlis': int(yanlis)
+                'day': day.strftime('%a'),
+                'dogru': dogru,
+                'yanlis': yanlis,
             })
         return jsonify(result)
     except Exception as e:
@@ -4408,6 +4455,7 @@ def logout():
         app.logger.info(f"User logout - ID: {user_id}, IP: {get_client_ip()}")
         
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Logout logging error: {str(e)}")
     
     logout_user()
@@ -4437,43 +4485,60 @@ def admin_register():
 
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}')
+@admin_required
+@admin_noindex
 def admin():
     return render_template('admin.html', title='Admin Paneli')
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/login', methods=['GET', 'POST'])
 @admin_noindex
+@limiter.limit("5 per minute", key_func=lambda: get_remote_address())
 def admin_login():
     if current_user.is_authenticated:
-        return redirect(url_for('admin'))
+        if current_user.role == 'admin':
+            return redirect(url_for('admin'))
+        return redirect(url_for('home'))
         
     form = AdminLoginForm()
     
-    if request.method == 'POST':
-        app.logger.debug(f"Admin login POST - CSRF token in form: {bool(form.csrf_token.data)}")
-        app.logger.debug(f"Admin login POST - Form errors: {form.errors}")
-    
     if form.validate_on_submit():
-        user = User.query.filter_by(email=form.email.data).first()
+        email = (form.email.data or '').strip().lower()
+        user = User.query.filter_by(email=email, role='admin').first()
         
-        # Kullanıcı var mı ve admin mi kontrol et
-        if user and user.role == 'admin':
-            # Şifre kontrolü
+        if user:
+            if user.is_account_locked():
+                remaining = user.get_lock_remaining_time()
+                flash(f'Hesabınız geçici olarak kilitlendi. {remaining} dakika sonra tekrar deneyin.', 'danger')
+                app.logger.warning(f"Locked admin login attempt - Email: {email}, IP: {get_client_ip()}")
+                return render_template('admin_login.html', title='Admin Girişi', form=form)
+
+            if hasattr(user, 'is_active') and not user.is_active:
+                flash('Geçersiz e-posta veya şifre.', 'danger')
+                return render_template('admin_login.html', title='Admin Girişi', form=form)
+
             if bcrypt.check_password_hash(user.password, form.password.data):
+                user.reset_failed_login()
+                user.last_login = datetime.utcnow()
+                user.last_login_ip = get_client_ip()
+                db.session.commit()
+
                 login_user(user, remember=form.remember_me.data)
                 flash('Admin olarak giriş yaptınız!', 'success')
                 app.logger.info(f"Admin login successful - User ID: {user.id}, IP: {get_client_ip()}")
                 
-                # 'next' parametresi varsa oraya, yoksa admin paneline yönlendir
                 next_page = request.args.get('next')
-                return redirect(next_page) if next_page else redirect(url_for('admin'))
+                if _is_safe_redirect_url(next_page):
+                    return redirect(next_page)
+                return redirect(url_for('admin'))
             else:
-                flash('Şifre yanlış!', 'danger')
-                app.logger.warning(f"Admin login failed - wrong password, Email: {form.email.data}, IP: {get_client_ip()}")
+                user.increment_failed_login()
+                db.session.commit()
+                app.logger.warning(f"Admin login failed - wrong password, Email: {email}, IP: {get_client_ip()}")
         else:
-            flash('Bu email adresi ile kayıtlı admin bulunamadı!', 'danger')
-            app.logger.warning(f"Admin login failed - user not found or not admin, Email: {form.email.data}, IP: {get_client_ip()}")
+            app.logger.warning(f"Admin login failed - not found, Email: {email}, IP: {get_client_ip()}")
+
+        flash('Geçersiz e-posta veya şifre.', 'danger')
     elif request.method == 'POST' and form.errors:
-        # CSRF token hatası veya diğer form hataları
         app.logger.error(f"Admin login form validation error: {form.errors}")
         for field, errors in form.errors.items():
             for error in errors:
@@ -4495,14 +4560,14 @@ def admin_logout():
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/delete/<int:id>', methods=['POST'])
 @admin_required  # Sadece adminler yeni admin ekleyebilir
 def admin_delete(id):
-    admin = User.query.get_or_404(id)
-    if admin:
-        db.session.delete(admin)
-        db.session.commit()
-        flash(f'{admin.name} adlı admin başarıyla silindi!', 'success')
+    admin = User.query.filter_by(id=id, role='admin').first_or_404()
+    if admin.id == current_user.id:
+        flash('Kendi aktif admin hesabınızı silemezsiniz!', 'warning')
         return redirect(url_for('admin_register'))
-    else:
-        flash('Belirtilen ID\'ye sahip admin bulunamadı!', 'danger')
+    deleted_name = admin.username
+    db.session.delete(admin)
+    db.session.commit()
+    flash(f'{deleted_name} adlı admin başarıyla silindi!', 'success')
     return redirect(url_for('admin_register'))
 
 
@@ -4510,17 +4575,17 @@ def admin_delete(id):
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/edit_admin/<int:id>', methods=['GET', 'POST'])
 @admin_required  # Sadece adminler yeni admin ekleyebilir
 def admin_edit(id):
-    admin = User.query.get_or_404(id)
+    admin = User.query.filter_by(id=id, role='admin').first_or_404()
     form = AdminEditForm()
     if request.method == 'GET':
         form.username.data = admin.username
         form.email.data = admin.email
-        form.password.data = admin.password
     elif form.validate_on_submit():
         try:
             admin.username = form.username.data
             admin.email = form.email.data
-            admin.password = bcrypt.generate_password_hash(form.password.data).decode('utf-8')
+            if form.password.data:
+                admin.password = bcrypt.generate_password_hash(form.password.data).decode('utf-8')
             db.session.commit() # Değişiklikleri kaydet
             flash('Admin başarıyla güncellendi!', 'success')
             return redirect(url_for('admin_register'))
@@ -4684,6 +4749,7 @@ def delete_konu(id):
                 Settings.set('sinif_order', json.dumps(parsed))
                 db.session.commit()
         except Exception:
+            db.session.rollback()
             pass
         invalidate_siniflar_cache()
         flash('Sınıf başarıyla silindi.', 'success')
@@ -4859,6 +4925,7 @@ def delete_ders(id, sub_id):
         flash('Ders başarı ile silinmiştir. ', 'success')  
         return redirect(url_for('add_ders', id=sinif_id))
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Ders silme hatası: {str(e)}")
         flash('İşlem esnasında bir sorun ile karşılaşıldı. Tekrar deneyiniz.', 'danger')
         return redirect(url_for('add_ders', id=id))
@@ -4980,6 +5047,7 @@ def delete_unite(id, sub_id, unite_id):
         flash('Ünite başarıyla silindi.', 'success')
         return redirect(url_for('add_unite', id=id, sub_id=sub_id))
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Silme hatası: {str(e)}")
         flash('İşlem sırasında bir hata oluştu.', 'danger')
         return redirect(url_for('add_unite', id=id, sub_id=sub_id))
@@ -5015,6 +5083,7 @@ def edit_unite(id, sub_id, unite_id):
             flash('İçerik başarı ile güncellendi.')
             return redirect(url_for('add_unite', id=id, sub_id=sub_id))
         except Exception as e:
+            db.session.rollback()
             app.logger.error(f"Güncelleme hatası: {str(e)}")
             flash('İçerik güncellenirken bir hata oluştu.')
             return redirect(url_for('add_unite', id=id, sub_id=sub_id))
@@ -5158,22 +5227,14 @@ def upload_file():
 def get_client_ip():
     """
     İstemcinin gerçek IP adresini güvenli şekilde alır.
-    Proxy/Load Balancer arkasında da doğru çalışır.
+    ProxyFix(x_for=1) arkasında remote_addr güvenilir istemci IP'sidir.
     """
-    # Öncelik sırası: X-Forwarded-For > X-Real-IP > remote_addr
-    if request.headers.get('X-Forwarded-For'):
-        # X-Forwarded-For birden fazla IP içerebilir (virgülle ayrılmış)
-        # İlk IP gerçek istemci IP'sidir
-        ip = request.headers.get('X-Forwarded-For').split(',')[0].strip()
-    elif request.headers.get('X-Real-IP'):
-        ip = request.headers.get('X-Real-IP').strip()
-    else:
-        ip = request.remote_addr or 'unknown'
-    
-    # IP uzunluk kontrolü (IPv6 için max 45 karakter)
+    ip = (request.remote_addr or '').strip()
+    if not ip:
+        xff = request.headers.get('X-Forwarded-For', '')
+        ip = xff.split(',')[0].strip() if xff else 'unknown'
     if ip and len(ip) > 45:
         ip = ip[:45]
-    
     return ip
 
 
@@ -5695,7 +5756,7 @@ def add_soru():
                         error_file_path = _abspath_join(app.config['SORU_UPLOAD_FOLDER'], unique_filename)
                         if is_within_directory(app.config['SORU_UPLOAD_FOLDER'], error_file_path) and os.path.exists(error_file_path):
                             os.remove(error_file_path)
-                    except:
+                    except Exception:
                         pass
 
                 # Video ve çözüm dosyalarını da temizle
@@ -5704,7 +5765,7 @@ def add_soru():
                         error_video_path = _abspath_join(app.config['VIDEO_UPLOAD_FOLDER'], video_unique_filename)
                         if is_within_directory(app.config['VIDEO_UPLOAD_FOLDER'], error_video_path) and os.path.exists(error_video_path):
                             os.remove(error_video_path)
-                    except:
+                    except Exception:
                         pass
 
                 if 'cozum_unique_filename' in locals():
@@ -5712,7 +5773,7 @@ def add_soru():
                         error_cozum_path = _abspath_join(app.config['COZUM_UPLOAD_FOLDER'], cozum_unique_filename)
                         if is_within_directory(app.config['COZUM_UPLOAD_FOLDER'], error_cozum_path) and os.path.exists(error_cozum_path):
                             os.remove(error_cozum_path)
-                    except:
+                    except Exception:
                         pass
 
                 app.logger.error(f"Question adding error: {str(e)}")
@@ -5736,6 +5797,7 @@ def add_soru():
                              title='Soru Ekleme')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Add question page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -6429,6 +6491,7 @@ def admin_student_edit(student_id):
                              title=f'Öğrenci Düzenle - {student.username}')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Admin student edit error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Öğrenci düzenleme sayfası yüklenirken hata oluştu.', 'danger')
@@ -6528,6 +6591,7 @@ def admin_provinces():
                              title='İl Yönetimi')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Admin provinces error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -6613,6 +6677,7 @@ def admin_province_edit(province_id):
                              title='İl Düzenle')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Admin province edit error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -6638,10 +6703,10 @@ def admin_province_delete(province_id):
             return redirect(url_for('admin_provinces'))
         
         # ✅ Güvenli CSRF token kontrolü
-        from flask_wtf.csrf import validate_csrf
+        from flask_wtf.csrf import validate_csrf, CSRFError
         try:
             validate_csrf(request.form.get('csrf_token'))
-        except:
+        except Exception:
             flash('Güvenlik hatası. Sayfayı yenileyin.', 'danger')
             return redirect(url_for('admin_provinces'))
         
@@ -6664,6 +6729,7 @@ def admin_province_delete(province_id):
             return redirect(url_for('admin_provinces'))
             
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Admin province delete error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Silme işlemi sırasında hata oluştu.', 'danger')
@@ -7305,7 +7371,7 @@ def edit_soru(id):
                         error_file_path = _abspath_join(app.config['SORU_UPLOAD_FOLDER'], unique_filename)
                         if is_within_directory(app.config['SORU_UPLOAD_FOLDER'], error_file_path) and os.path.exists(error_file_path):
                             os.remove(error_file_path)
-                    except:
+                    except Exception:
                         pass
                         
                 # ✅ Hata durumunda video ve çözüm dosyalarını da temizle - YENİ
@@ -7314,7 +7380,7 @@ def edit_soru(id):
                         error_video_path = _abspath_join(app.config['VIDEO_UPLOAD_FOLDER'], video_unique_filename)
                         if is_within_directory(app.config['VIDEO_UPLOAD_FOLDER'], error_video_path) and os.path.exists(error_video_path):
                             os.remove(error_video_path)
-                    except:
+                    except Exception:
                         pass
                 
                 if 'cozum_unique_filename' in locals():
@@ -7322,7 +7388,7 @@ def edit_soru(id):
                         error_cozum_path = _abspath_join(app.config['COZUM_UPLOAD_FOLDER'], cozum_unique_filename)
                         if is_within_directory(app.config['COZUM_UPLOAD_FOLDER'], error_cozum_path) and os.path.exists(error_cozum_path):
                             os.remove(error_cozum_path)
-                    except:
+                    except Exception:
                         pass
                 
                 app.logger.error(f"Question update error: {str(e)}")
@@ -7342,6 +7408,7 @@ def edit_soru(id):
                              title='Soru Düzenle')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Edit question page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -7362,10 +7429,10 @@ def delete_soru(id):
         soru = Soru.query.get_or_404(id)
         
         # ✅ Güvenli CSRF token kontrolü
-        from flask_wtf.csrf import validate_csrf
+        from flask_wtf.csrf import validate_csrf, CSRFError
         try:
             validate_csrf(request.form.get('csrf_token'))
-        except:
+        except Exception:
             flash('Güvenlik hatası. Sayfayı yenileyin.', 'danger')
             return redirect(url_for('list_sorular'))
         
@@ -7446,6 +7513,7 @@ def delete_soru(id):
             return redirect(url_for('list_sorular'))
             
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Delete question page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Silme işlemi sırasında hata oluştu.', 'danger')
@@ -7460,7 +7528,7 @@ def bulk_delete_sorular():
     is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json
     try:
         # ✅ Güvenli CSRF token kontrolü
-        from flask_wtf.csrf import validate_csrf
+        from flask_wtf.csrf import validate_csrf, CSRFError
         csrf_token = request.headers.get('X-CSRFToken') or request.form.get('csrf_token')
         if not csrf_token and request.is_json:
             csrf_token = (request.get_json(silent=True) or {}).get('csrf_token')
@@ -7516,55 +7584,38 @@ def bulk_delete_sorular():
             flash(msg, 'warning')
             return redirect(url_for('list_sorular'))
 
-        deleted_ids = []
-        total_progress_deleted = 0
+        deleted_ids = [s.id for s in sorular]
+        files_to_remove = []
 
-        # ✅ Transaction ile güvenli silme
+        # ✅ Transaction ile güvenli silme (önce DB commit, sonra disk temizliği)
         try:
-            for soru in sorular:
-                qid = soru.id
-                
-                # 1. İlgili UserProgress kayıtlarını temizle
-                related_progress = UserProgress.query.filter_by(soru_id=qid).all()
-                total_progress_deleted += len(related_progress)
-                for prog in related_progress:
-                    db.session.delete(prog)
+            total_progress_deleted = UserProgress.query.filter(
+                UserProgress.soru_id.in_(deleted_ids)
+            ).delete(synchronize_session=False)
 
-                # 2. Soru görselini diskten sil
+            for soru in sorular:
                 if soru.soru_resim:
                     img_path = _abspath_join(app.config['SORU_UPLOAD_FOLDER'], soru.soru_resim)
                     if is_within_directory(app.config['SORU_UPLOAD_FOLDER'], img_path):
-                        try:
-                            if os.path.exists(img_path):
-                                os.remove(img_path)
-                        except Exception as file_err:
-                            app.logger.error(f"Toplu silmede soru resmi silinemedi ({soru.soru_resim}): {str(file_err)}")
-
-                # 3. Video çözüm dosyasını diskten sil
+                        files_to_remove.append(img_path)
                 if soru.video_path:
                     vid_path = _abspath_join(app.config['VIDEO_UPLOAD_FOLDER'], soru.video_path)
                     if is_within_directory(app.config['VIDEO_UPLOAD_FOLDER'], vid_path):
-                        try:
-                            if os.path.exists(vid_path):
-                                os.remove(vid_path)
-                        except Exception as file_err:
-                            app.logger.error(f"Toplu silmede video dosyası silinemedi ({soru.video_path}): {str(file_err)}")
-
-                # 4. Çözüm görselini diskten sil
+                        files_to_remove.append(vid_path)
                 if soru.cozum_resim:
                     cozum_path = _abspath_join(app.config['COZUM_UPLOAD_FOLDER'], soru.cozum_resim)
                     if is_within_directory(app.config['COZUM_UPLOAD_FOLDER'], cozum_path):
-                        try:
-                            if os.path.exists(cozum_path):
-                                os.remove(cozum_path)
-                        except Exception as file_err:
-                            app.logger.error(f"Toplu silmede çözüm resmi silinemedi ({soru.cozum_resim}): {str(file_err)}")
-
-                # 5. Soruyu oturumdan sil
+                        files_to_remove.append(cozum_path)
                 db.session.delete(soru)
-                deleted_ids.append(qid)
 
             db.session.commit()
+
+            for fpath in files_to_remove:
+                try:
+                    if os.path.exists(fpath):
+                        os.remove(fpath)
+                except Exception as file_err:
+                    app.logger.error(f"Toplu silmede dosya silinemedi ({fpath}): {str(file_err)}")
 
             app.logger.info(f"Admin {current_user.id} toplu olarak {len(deleted_ids)} soru sildi (ID'ler: {deleted_ids}, İlerleme Kayıtları: {total_progress_deleted})")
 
@@ -7591,6 +7642,7 @@ def bulk_delete_sorular():
             return redirect(url_for('list_sorular'))
 
     except Exception as general_err:
+        db.session.rollback()
         app.logger.error(f"Toplu soru silme genel hatası: {str(general_err)}")
         app.logger.error(traceback.format_exc())
         err_msg = 'Silme işlemi sırasında beklenmeyen bir hata oluştu.'
@@ -7800,7 +7852,7 @@ def add_ders_notu():
                         error_file_path = _abspath_join(app.config['PDF_UPLOAD_FOLDER'], unique_filename)
                         if is_within_directory(app.config['PDF_UPLOAD_FOLDER'], error_file_path) and os.path.exists(error_file_path):
                             os.remove(error_file_path)
-                    except:
+                    except Exception:
                         pass
                 
                 app.logger.error(f"PDF upload error: {str(e)}")
@@ -7819,6 +7871,7 @@ def add_ders_notu():
                              title='Ders Notu Ekleme')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Add PDF note page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -8088,7 +8141,7 @@ def edit_ders_notu(id):
                         error_file_path = _abspath_join(app.config['PDF_UPLOAD_FOLDER'], unique_filename)
                         if is_within_directory(app.config['PDF_UPLOAD_FOLDER'], error_file_path) and os.path.exists(error_file_path):
                             os.remove(error_file_path)
-                    except:
+                    except Exception:
                         pass
                 
                 app.logger.error(f"PDF note update error: {str(e)}")
@@ -8108,6 +8161,7 @@ def edit_ders_notu(id):
                              title='Ders Notu Düzenle')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Edit PDF note page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -8230,6 +8284,7 @@ def video_ekle():
                              title='Video Ekleme')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Add video page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -8518,6 +8573,7 @@ def edit_video(id):
                              title='Video Düzenle')
                              
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Edit video page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -8603,6 +8659,7 @@ def shorts_ekle():
         return render_template('shorts_ekle.html', form=form, title='Shorts Ekleme')
 
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Add shorts page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -8794,6 +8851,7 @@ def edit_shorts(id):
         return render_template('edit_shorts.html', form=form, video=video, title='Shorts Düzenle')
 
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Edit shorts page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Sayfa yüklenirken hata oluştu.', 'danger')
@@ -8827,10 +8885,10 @@ def delete_ders_notu(id):
         ders_notu = DersNotu.query.get_or_404(id)
         
         # ✅ Güvenli CSRF token kontrolü
-        from flask_wtf.csrf import validate_csrf
+        from flask_wtf.csrf import validate_csrf, CSRFError
         try:
             validate_csrf(request.form.get('csrf_token'))
-        except:
+        except Exception:
             flash('Güvenlik hatası. Sayfayı yenileyin.', 'danger')
             return redirect(url_for('list_ders_notlari'))
         
@@ -8882,6 +8940,7 @@ def delete_ders_notu(id):
             return redirect(url_for('list_ders_notlari'))
             
     except Exception as e:
+        db.session.rollback()
         app.logger.error(f"Delete PDF note page error: {str(e)}")
         app.logger.error(traceback.format_exc())
         flash('Silme işlemi sırasında hata oluştu.', 'danger')
@@ -8964,22 +9023,22 @@ def database_health_check():
 @login_required
 @admin_required  # Sadece admin erişebilsin
 def admin_settings():
-    # Ayarları .env dosyasından çek
+    # Ayarları .env dosyasından çek (gizli anahtarlar HTML DOM'a açık basılmaz)
     mail_sender = current_app.config.get('MAIL_DEFAULT_SENDER', '')
     mail_password = current_app.config.get('MAIL_PASSWORD', '')
-    google_client_id = current_app.config.get('GOOGLE_CLIENT_ID', '')
+    google_client_id = current_app.config.get('GOOGLE_CLIENT_ID', '') or ''
     google_client_secret = current_app.config.get('GOOGLE_CLIENT_SECRET', '')
+    google_client_id_masked = (google_client_id[:12] + '...' + google_client_id[-8:]) if len(google_client_id) > 20 else ('Tanımlı' if google_client_id else 'Tanımlı değil')
 
     if request.method == 'POST':
-        # .env dosyasından okuduğu değerler değiştirilmez - sadece bilgilendirme amaçlı gösterilir
-        flash('Ayarlar .env dosyasından yüklenmiştir. Değişiklikleri yapmak için .env dosyasını düzenleyiniz.', 'info')
+        flash('Ayarlar .env ve Docker Secrets üzerinden yüklenmektedir. Değişiklikler için sunucu yapılandırmasını güncelleyiniz.', 'info')
         return redirect(url_for('admin_settings'))
 
     return render_template('admin_settings.html',
                            mail_sender=mail_sender,
-                           mail_password=mail_password,
-                           google_client_id=google_client_id,
-                           google_client_secret=google_client_secret,
+                           mail_password_set=bool(mail_password),
+                           google_client_id_masked=google_client_id_masked,
+                           google_client_secret_set=bool(google_client_secret),
                            indexnow_status=IndexNowService.get_status())
 
 
@@ -9109,7 +9168,7 @@ def performance_test():
                              
     except Exception as e:
         app.logger.error(f"Performance test error: {str(e)}")
-        return jsonify({'error': str(e), 'timestamp': datetime.utcnow().isoformat()})
+        return jsonify({'error': 'Performans testi sırasında hata oluştu.', 'timestamp': datetime.utcnow().isoformat()}), 500
 
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/system/query-stats')
 @admin_required
@@ -9642,6 +9701,18 @@ FOOTER_SHORTCUTS = {
 
     
     
+@app.errorhandler(CSRFError)
+def handle_csrf_error(e):
+    app.logger.warning(f"CSRF error on {request.path}: {e.description}")
+    if request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'success': False, 'error': 'Güvenlik doğrulaması başarısız. Lütfen sayfayı yenileyin.'}), 400
+    flash('Güvenlik oturumu süresi doldu. Lütfen sayfayı yenileyip tekrar deneyin.', 'warning')
+    target = request.referrer
+    if target and _is_safe_redirect_url(urlparse(target).path):
+        return redirect(urlparse(target).path)
+    return redirect(url_for('home'))
+
+
 @app.errorhandler(404)
 def page_not_found(e): 
     return render_template("404.html"), 404
@@ -9649,6 +9720,10 @@ def page_not_found(e):
 #Internal Server Error
 @app.errorhandler(500)
 def internal_server_error(e):
+    try:
+        db.session.rollback()
+    except Exception:
+        pass
     return render_template("500.html"), 500
 
 @app.errorhandler(403)

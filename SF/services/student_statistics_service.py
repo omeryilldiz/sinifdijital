@@ -68,8 +68,8 @@ class StudentStatisticsService:
                 
                 current_app.logger.debug(f"Total contents in {subject.ders_adi}: {total_contents}")
                 
-                # Öğrencinin tamamladığı içerik sayısı
-                completed_contents = db.session.query(func.count(UserProgress.id)).join(
+                # Öğrencinin tamamladığı tekil içerik sayısı
+                completed_contents = db.session.query(func.count(distinct(UserProgress.icerik_id))).join(
                     Icerik, UserProgress.icerik_id == Icerik.id
                 ).join(
                     Unite, Icerik.unite_id == Unite.id
@@ -81,7 +81,7 @@ class StudentStatisticsService:
                 
                 current_app.logger.debug(f"Completed contents in {subject.ders_adi}: {completed_contents}")
                 
-                completion_percent = int((completed_contents / total_contents * 100) if total_contents > 0 else 0)
+                completion_percent = min(100, int((completed_contents / total_contents * 100) if total_contents > 0 else 0))
                 
                 # Unite bazında detay
                 units = self._get_unit_details(subject.id)
@@ -459,8 +459,12 @@ class StudentStatisticsService:
             from SF import cache
             cache_key = f"perf_trends_{self.student_id}"
 
-            # Redis cache kontrolü (5 dakika)
-            cached_data = cache.get(cache_key)
+            # Redis cache kontrolü (5 dakika) — Redis kesintisinde DB'ye düş
+            cached_data = None
+            try:
+                cached_data = cache.get(cache_key)
+            except Exception:
+                cached_data = None
             if cached_data:
                 current_app.logger.debug(f"Using cached performance trends for student {self.student_id}")
                 return cached_data
@@ -528,7 +532,10 @@ class StudentStatisticsService:
             }
 
             # ✅ Redis cache'e kaydet (5 dakika)
-            cache.set(cache_key, result, timeout=300)
+            try:
+                cache.set(cache_key, result, timeout=300)
+            except Exception:
+                pass
             current_app.logger.debug(f"Performance trends cached for student {self.student_id}")
             return result
 

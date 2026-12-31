@@ -13,26 +13,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     
-    {# MathJax Yapılandırması #}
-    <script>
-    window.MathJax = {
-        tex: {
-            inlineMath: [['$', '$'], ['\\(', '\\)']],
-            displayMath: [['$$', '$$'], ['\\[', '\\]']],
-            packages: {'[+]': ['ams', 'mathtools']},
-            processEscapes: true,
-            processEnvironments: true
-        },
-        loader: {
-            load: ['[tex]/ams', '[tex]/mathtools']
-        },
-        options: {
-            skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
-        }
-    };
-    </script>
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-    
     <title>{% block title %}{% if title %}{{ title }} - {% endif %}Sınıf Dijital{% endblock %}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     
@@ -823,7 +803,7 @@
                     Sitemizde deneyiminizi iyileştirmek için çerezler kullanıyoruz. 
                     <strong>Zorunlu çerezler</strong> sitenin çalışması için gereklidir ve kapatılamaz.
                     Diğer çerezleri tercihlerinize göre yönetebilirsiniz.
-                    <a href="/gizlilik-politikasi" target="_blank">Gizlilik Politikası</a>
+                    <a href="{{ url_for('gizlilik') }}" target="_blank" rel="noopener noreferrer">Gizlilik Politikası</a>
                 </p>
             </div>
             <div class="cookie-actions">
