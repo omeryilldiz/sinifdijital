@@ -5595,7 +5595,7 @@ def add_soru():
 
         # ✅ Başlangıç seçeneklerini güvenli şekilde ayarla
         try:
-            siniflar = Sinif.query.order_by(Sinif.sinif).all()
+            siniflar = get_ordered_siniflar()
             form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
         except Exception as e:
             app.logger.error(f"Sınıf seçenekleri yükleme hatası: {str(e)}")
@@ -5614,7 +5614,7 @@ def add_soru():
             # ✅ Sınıf seçimi güvenli kontrolü
             if sinif_id and sinif_id.isdigit():
                 try:
-                    dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
+                    dersler = get_ordered_dersler(int(sinif_id))
                     form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 except Exception as e:
                     app.logger.error(f"Ders seçenekleri yükleme hatası: {str(e)}")
@@ -5623,7 +5623,7 @@ def add_soru():
             # ✅ Ders seçimi güvenli kontrolü
             if ders_id and ders_id.isdigit():
                 try:
-                    uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
+                    uniteler = get_ordered_uniteler(int(ders_id))
                     form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 except Exception as e:
                     app.logger.error(f"Ünite seçenekleri yükleme hatası: {str(e)}")
@@ -5632,7 +5632,7 @@ def add_soru():
             # ✅ Ünite seçimi güvenli kontrolü
             if unite_id and unite_id.isdigit():
                 try:
-                    icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
+                    icerikler = get_ordered_icerikler(int(unite_id))
                     form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
                 except Exception as e:
                     app.logger.error(f"İçerik seçenekleri yükleme hatası: {str(e)}")
@@ -6305,24 +6305,25 @@ def admin_student_edit(student_id):
             for cls in allowed_classes
         ]
         
-        # ✅ Coğrafi filtre seçenekleri (cache destekli)
+        # ✅ Coğrafi filtre seçenekleri (cache destekli, Türkçe sıralı)
         try:
-            province_choices = cache.get('admin_student_edit_province_choices_v1')
+            province_choices = cache.get('admin_student_edit_province_choices_v2')
             if not province_choices:
-                provinces = Province.query.order_by(Province.name).all()
+                provinces = _get_sorted_provinces()
                 province_choices = [(0, 'İl Seçiniz')] + [(p.id, p.name) for p in provinces]
-                cache.set('admin_student_edit_province_choices_v1', province_choices, timeout=1800)
+                cache.set('admin_student_edit_province_choices_v2', province_choices, timeout=1800)
             form.province_id.choices = province_choices
         except Exception as e:
             app.logger.error(f"Province options loading error: {str(e)}")
             form.province_id.choices = [(0, 'İl Seçiniz')]
 
         try:
-            school_type_choices = cache.get('admin_student_edit_school_type_choices_v1')
+            school_type_choices = cache.get('admin_student_edit_school_type_choices_v2')
             if not school_type_choices:
-                school_types = SchoolType.query.order_by(SchoolType.name).all()
+                school_types = SchoolType.query.all()
+                school_types.sort(key=lambda st: _turkish_sort_key(st.name))
                 school_type_choices = [(0, 'Okul Türü Seçiniz')] + [(st.id, st.name) for st in school_types]
-                cache.set('admin_student_edit_school_type_choices_v1', school_type_choices, timeout=1800)
+                cache.set('admin_student_edit_school_type_choices_v2', school_type_choices, timeout=1800)
             form.school_type_id.choices = school_type_choices
         except Exception as e:
             app.logger.error(f"School type options loading error: {str(e)}")
@@ -6348,7 +6349,8 @@ def admin_student_edit(student_id):
         # İlçe seçenekleri
         if selected_province_id:
             try:
-                districts = District.query.filter_by(province_id=selected_province_id).order_by(District.name).all()
+                districts = District.query.filter_by(province_id=selected_province_id).all()
+                districts.sort(key=lambda d: _turkish_sort_key(d.name))
                 form.district_id.choices = [(0, 'İlçe Seçiniz')] + [(d.id, d.name) for d in districts]
             except Exception as e:
                 app.logger.error(f"District options loading error: {str(e)}")
@@ -6362,7 +6364,8 @@ def admin_student_edit(student_id):
                 schools = School.query.filter_by(
                     district_id=selected_district_id,
                     school_type_id=selected_school_type_id
-                ).order_by(School.name).all()
+                ).all()
+                schools.sort(key=lambda s: _turkish_sort_key(s.name))
                 form.school_id.choices = [(0, 'Okul Seçiniz')] + [(s.id, s.name) for s in schools]
             except Exception as e:
                 app.logger.error(f"School options loading error: {str(e)}")
@@ -6531,7 +6534,7 @@ def admin_student_delete(student_id):
 def admin_provinces():
     """Admin - İl Yönetimi - Güvenli"""
     try:
-        provinces = Province.query.order_by(Province.name).all()
+        provinces = _get_sorted_provinces()
         
         if request.method == 'POST':
             # ✅ Input sanitization
@@ -6742,12 +6745,13 @@ def admin_province_delete(province_id):
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/districts', methods=['GET', 'POST'])
 @admin_required
 def admin_districts():
-    provinces = Province.query.order_by(Province.name).all()
+    provinces = _get_sorted_provinces()
     province_id = request.args.get('province_id', type=int)
     if province_id:
-        districts = District.query.filter_by(province_id=province_id).order_by(District.name).all()
+        districts = District.query.filter_by(province_id=province_id).all()
     else:
-        districts = District.query.order_by(District.name).all()
+        districts = District.query.all()
+    districts.sort(key=lambda d: _turkish_sort_key(d.name))
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
         province_id_form = request.form.get('province_id', type=int)
@@ -6769,7 +6773,7 @@ def admin_districts():
 @admin_required
 def admin_district_edit(district_id):
     district = District.query.get_or_404(district_id)
-    provinces = Province.query.order_by(Province.name).all()
+    provinces = _get_sorted_provinces()
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
         province_id_form = request.form.get('province_id', type=int)
@@ -6812,26 +6816,30 @@ def admin_district_delete(district_id):
 @app.route(f'{app.config["ADMIN_URL_PREFIX"]}/schools', methods=['GET', 'POST'])
 @admin_required
 def admin_schools():
-    provinces = Province.query.order_by(Province.name).all()
+    provinces = _get_sorted_provinces()
     districts = []
     schools = []
     province_id = request.args.get('province_id', type=int)
     district_id = request.args.get('district_id', type=int)
     school_type_id = request.args.get('school_type_id', type=int)
-    school_types = SchoolType.query.order_by(SchoolType.name).all()
+    school_types = SchoolType.query.all()
+    school_types.sort(key=lambda st: _turkish_sort_key(st.name))
 
     # Filtreye göre ilçeleri getir
     if province_id:
-        districts = District.query.filter_by(province_id=province_id).order_by(District.name).all()
+        districts = District.query.filter_by(province_id=province_id).all()
+        districts.sort(key=lambda d: _turkish_sort_key(d.name))
     else:
         districts = []
 
     # Okul filtreleme: İl/ilçe seçilmeden okul listesi BOŞ gelsin
     if district_id:
-        schools = School.query.filter_by(district_id=district_id).order_by(School.name).all()
+        schools = School.query.filter_by(district_id=district_id).all()
+        schools.sort(key=lambda s: _turkish_sort_key(s.name))
     elif province_id:
         district_ids = [d.id for d in District.query.filter_by(province_id=province_id).all()]
-        schools = School.query.filter(School.district_id.in_(district_ids)).order_by(School.name).all()
+        schools = School.query.filter(School.district_id.in_(district_ids)).all()
+        schools.sort(key=lambda s: _turkish_sort_key(s.name))
     else:
         schools = []  # Açılışta okul listesi boş
 
@@ -6874,9 +6882,11 @@ def admin_schools():
 @admin_required
 def admin_school_edit(school_id):
     school = School.query.get_or_404(school_id)
-    provinces = Province.query.order_by(Province.name).all()
-    districts = District.query.filter_by(province_id=school.district.province_id).order_by(District.name).all()
-    school_types = SchoolType.query.order_by(SchoolType.name).all()
+    provinces = _get_sorted_provinces()
+    districts = District.query.filter_by(province_id=school.district.province_id).all()
+    districts.sort(key=lambda d: _turkish_sort_key(d.name))
+    school_types = SchoolType.query.all()
+    school_types.sort(key=lambda st: _turkish_sort_key(st.name))
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
         district_id = request.form.get('district_id', type=int)
@@ -7033,22 +7043,22 @@ def list_sorular():
     reference_code = request.args.get('reference_code', '')
     
     # Tüm sınıfları getir (filtreleme için)
-    siniflar = Sinif.query.order_by(Sinif.sinif).all() 
+    siniflar = get_ordered_siniflar()
     
     # Ders filtreleme
     dersler = []
     if sinif_id:
-        dersler = Ders.query.filter_by(sinif_id=sinif_id).order_by(Ders.ders_adi).all()
+        dersler = get_ordered_dersler(sinif_id)
     
     # Ünite filtreleme
     uniteler = []
     if ders_id:
-        uniteler = Unite.query.filter_by(ders_id=ders_id).order_by(Unite.unite).all()
+        uniteler = get_ordered_uniteler(ders_id)
     
     # İçerik filtreleme
     icerikler = []
     if unite_id:
-        icerikler = Icerik.query.filter_by(unite_id=unite_id).order_by(Icerik.baslik).all()
+        icerikler = get_ordered_icerikler(unite_id)
     
     # ✅ DÜZELTİLDİ: Sorgu oluştur - JOIN'ları tek seferde yap
     query = Soru.query
@@ -7112,7 +7122,7 @@ def edit_soru(id):
         
         # ✅ Select field choices'ları güvenli şekilde ayarla
         try:
-            siniflar = Sinif.query.order_by(Sinif.sinif).all()
+            siniflar = get_ordered_siniflar()
             form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
         except Exception as e:
             app.logger.error(f"Sınıf seçenekleri yükleme hatası: {str(e)}")
@@ -7127,7 +7137,7 @@ def edit_soru(id):
             # ✅ Sınıf seçimi güvenli kontrolü
             if sinif_id and sinif_id.isdigit():
                 try:
-                    dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
+                    dersler = get_ordered_dersler(int(sinif_id))
                     form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 except Exception as e:
                     app.logger.error(f"Ders seçenekleri yükleme hatası: {str(e)}")
@@ -7138,7 +7148,7 @@ def edit_soru(id):
             # ✅ Ders seçimi güvenli kontrolü
             if ders_id and ders_id.isdigit():
                 try:
-                    uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
+                    uniteler = get_ordered_uniteler(int(ders_id))
                     form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 except Exception as e:
                     app.logger.error(f"Ünite seçenekleri yükleme hatası: {str(e)}")
@@ -7149,7 +7159,7 @@ def edit_soru(id):
             # ✅ Ünite seçimi güvenli kontrolü
             if unite_id and unite_id.isdigit():
                 try:
-                    icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
+                    icerikler = get_ordered_icerikler(int(unite_id))
                     form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
                 except Exception as e:
                     app.logger.error(f"İçerik seçenekleri yükleme hatası: {str(e)}")
@@ -7164,13 +7174,13 @@ def edit_soru(id):
                 ders = Ders.query.get(unite.ders_id)
                 sinif = Sinif.query.get(ders.sinif_id)
                 
-                dersler = Ders.query.filter_by(sinif_id=sinif.id).all()
+                dersler = get_ordered_dersler(sinif.id)
                 form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 
-                uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+                uniteler = get_ordered_uniteler(ders.id)
                 form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 
-                icerikler = Icerik.query.filter_by(unite_id=unite.id).all()
+                icerikler = get_ordered_icerikler(unite.id)
                 form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
                 
                 # Form alanlarını doldur
@@ -7911,10 +7921,10 @@ def list_ders_notlari():
         ders_notlari = pagination.items
         
         # Filtre seçeneklerini getir
-        siniflar = Sinif.query.order_by(Sinif.sinif).all()
-        dersler = Ders.query.filter_by(sinif_id=sinif_id).all() if sinif_id else []
-        uniteler = Unite.query.filter_by(ders_id=ders_id).all() if ders_id else []
-        icerikler = Icerik.query.filter_by(unite_id=unite_id).all() if unite_id else []
+        siniflar = get_ordered_siniflar()
+        dersler = get_ordered_dersler(sinif_id) if sinif_id else []
+        uniteler = get_ordered_uniteler(ders_id) if ders_id else []
+        icerikler = get_ordered_icerikler(unite_id) if unite_id else []
 
         return render_template(
             'list_ders_notlari.html',
@@ -7967,7 +7977,7 @@ def edit_ders_notu(id):
 
         # ✅ Select field choices'ları güvenli şekilde ayarla
         try:
-            siniflar = Sinif.query.order_by(Sinif.sinif).all()
+            siniflar = get_ordered_siniflar()
             form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
         except Exception as e:
             app.logger.error(f"Sınıf seçenekleri yükleme hatası: {str(e)}")
@@ -7982,7 +7992,7 @@ def edit_ders_notu(id):
             # ✅ Sınıf seçimi güvenli kontrolü
             if sinif_id and sinif_id.isdigit():
                 try:
-                    dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
+                    dersler = get_ordered_dersler(int(sinif_id))
                     form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 except Exception as e:
                     app.logger.error(f"Ders seçenekleri yükleme hatası: {str(e)}")
@@ -7991,7 +8001,7 @@ def edit_ders_notu(id):
             # ✅ Ders seçimi güvenli kontrolü
             if ders_id and ders_id.isdigit():
                 try:
-                    uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
+                    uniteler = get_ordered_uniteler(int(ders_id))
                     form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 except Exception as e:
                     app.logger.error(f"Ünite seçenekleri yükleme hatası: {str(e)}")
@@ -8000,7 +8010,7 @@ def edit_ders_notu(id):
             # ✅ Ünite seçimi güvenli kontrolü
             if unite_id and unite_id.isdigit():
                 try:
-                    icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
+                    icerikler = get_ordered_icerikler(int(unite_id))
                     form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
                 except Exception as e:
                     app.logger.error(f"İçerik seçenekleri yükleme hatası: {str(e)}")
@@ -8008,13 +8018,13 @@ def edit_ders_notu(id):
         else:
             # ✅ GET isteği - mevcut verilere göre seçenekleri ayarla
             try:
-                dersler = Ders.query.filter_by(sinif_id=sinif.id).all()
+                dersler = get_ordered_dersler(sinif.id)
                 form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 
-                uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+                uniteler = get_ordered_uniteler(ders.id)
                 form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 
-                icerikler = Icerik.query.filter_by(unite_id=unite.id).all()
+                icerikler = get_ordered_icerikler(unite.id)
                 form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
 
                 # ✅ Form alanlarını güvenli şekilde doldur
@@ -8341,10 +8351,10 @@ def list_videolar():
         videolar = pagination.items
         
         # Filtre seçeneklerini getir
-        siniflar = Sinif.query.order_by(Sinif.sinif).all()
-        dersler = Ders.query.filter_by(sinif_id=sinif_id).all() if sinif_id else []
-        uniteler = Unite.query.filter_by(ders_id=ders_id).all() if ders_id else []
-        icerikler = Icerik.query.filter_by(unite_id=unite_id).all() if unite_id else []
+        siniflar = get_ordered_siniflar()
+        dersler = get_ordered_dersler(sinif_id) if sinif_id else []
+        uniteler = get_ordered_uniteler(ders_id) if ders_id else []
+        icerikler = get_ordered_icerikler(unite_id) if unite_id else []
 
         return render_template('list_videolar.html',
                             form=form,
@@ -8394,7 +8404,7 @@ def edit_video(id):
 
         # ✅ Select field choices'ları güvenli şekilde ayarla
         try:
-            siniflar = Sinif.query.order_by(Sinif.sinif).all()
+            siniflar = get_ordered_siniflar()
             form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
         except Exception as e:
             app.logger.error(f"Sınıf seçenekleri yükleme hatası: {str(e)}")
@@ -8409,7 +8419,7 @@ def edit_video(id):
             # ✅ Sınıf seçimi güvenli kontrolü
             if sinif_id and sinif_id.isdigit():
                 try:
-                    dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
+                    dersler = get_ordered_dersler(int(sinif_id))
                     form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 except Exception as e:
                     app.logger.error(f"Ders seçenekleri yükleme hatası: {str(e)}")
@@ -8418,7 +8428,7 @@ def edit_video(id):
             # ✅ Ders seçimi güvenli kontrolü
             if ders_id and ders_id.isdigit():
                 try:
-                    uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
+                    uniteler = get_ordered_uniteler(int(ders_id))
                     form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 except Exception as e:
                     app.logger.error(f"Ünite seçenekleri yükleme hatası: {str(e)}")
@@ -8427,7 +8437,7 @@ def edit_video(id):
             # ✅ Ünite seçimi güvenli kontrolü
             if unite_id and unite_id.isdigit():
                 try:
-                    icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
+                    icerikler = get_ordered_icerikler(int(unite_id))
                     form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
                 except Exception as e:
                     app.logger.error(f"İçerik seçenekleri yükleme hatası: {str(e)}")
@@ -8435,13 +8445,13 @@ def edit_video(id):
         else:
             # ✅ GET isteği - mevcut verilere göre seçenekleri ayarla
             try:
-                dersler = Ders.query.filter_by(sinif_id=sinif.id).all()
+                dersler = get_ordered_dersler(sinif.id)
                 form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
                 
-                uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+                uniteler = get_ordered_uniteler(ders.id)
                 form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
                 
-                icerikler = Icerik.query.filter_by(unite_id=unite.id).all()
+                icerikler = get_ordered_icerikler(unite.id)
                 form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
 
                 # ✅ Form alanlarını güvenli şekilde doldur
@@ -8698,10 +8708,10 @@ def list_shorts():
         pagination = query.paginate(page=page, per_page=per_page, error_out=False)
         shorts_list = pagination.items
 
-        siniflar = Sinif.query.order_by(Sinif.sinif).all()
-        dersler = Ders.query.filter_by(sinif_id=sinif_id).all() if sinif_id else []
-        uniteler = Unite.query.filter_by(ders_id=ders_id).all() if ders_id else []
-        icerikler = Icerik.query.filter_by(unite_id=unite_id).all() if unite_id else []
+        siniflar = get_ordered_siniflar()
+        dersler = get_ordered_dersler(sinif_id) if sinif_id else []
+        uniteler = get_ordered_uniteler(ders_id) if ders_id else []
+        icerikler = get_ordered_icerikler(unite_id) if unite_id else []
 
         return render_template(
             'list_shorts.html',
@@ -8749,7 +8759,7 @@ def edit_shorts(id):
             flash('İlişkili veriler yüklenirken hata oluştu.', 'danger')
             return redirect(url_for('list_shorts'))
 
-        siniflar = Sinif.query.order_by(Sinif.sinif).all()
+        siniflar = get_ordered_siniflar()
         form.sinif.choices = [(0, 'Sınıf Seçiniz')] + [(s.id, s.sinif) for s in siniflar]
 
         if request.method == 'POST':
@@ -8758,30 +8768,30 @@ def edit_shorts(id):
             unite_id = SecurityService.sanitize_input(str(form.unite.data), 10) if form.unite.data else None
 
             if sinif_id and sinif_id.isdigit() and int(sinif_id) > 0:
-                dersler = Ders.query.filter_by(sinif_id=int(sinif_id)).all()
+                dersler = get_ordered_dersler(int(sinif_id))
                 form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
             else:
                 form.ders.choices = [(0, 'Ders Seçiniz')]
 
             if ders_id and ders_id.isdigit() and int(ders_id) > 0:
-                uniteler = Unite.query.filter_by(ders_id=int(ders_id)).all()
+                uniteler = get_ordered_uniteler(int(ders_id))
                 form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
             else:
                 form.unite.choices = [(0, 'Ünite Seçiniz')]
 
             if unite_id and unite_id.isdigit() and int(unite_id) > 0:
-                icerikler = Icerik.query.filter_by(unite_id=int(unite_id)).all()
+                icerikler = get_ordered_icerikler(int(unite_id))
                 form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
             else:
                 form.icerik.choices = [(0, 'İçerik Seçiniz')]
         else:
-            dersler = Ders.query.filter_by(sinif_id=sinif.id).all()
+            dersler = get_ordered_dersler(sinif.id)
             form.ders.choices = [(0, 'Ders Seçiniz')] + [(d.id, d.ders_adi) for d in dersler]
 
-            uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+            uniteler = get_ordered_uniteler(ders.id)
             form.unite.choices = [(0, 'Ünite Seçiniz')] + [(u.id, u.unite) for u in uniteler]
 
-            icerikler = Icerik.query.filter_by(unite_id=unite.id).all()
+            icerikler = get_ordered_icerikler(unite.id)
             form.icerik.choices = [(0, 'İçerik Seçiniz')] + [(i.id, i.baslik) for i in icerikler]
 
             form.sinif.data = sinif.id
@@ -9239,12 +9249,12 @@ def ders_notu_filtre(sinif_slug, ders_slug):
         
         # Verileri al
         ders_notlari = query.all()
-        uniteler = Unite.query.filter_by(ders_id=ders.id).all()
+        uniteler = get_ordered_uniteler(ders.id)
         
         # İçerikleri al (eğer ünite seçilmişse)
         icerikler = []
         if unite_id:
-            icerikler = Icerik.query.filter_by(unite_id=unite_id).all()
+            icerikler = get_ordered_icerikler(unite_id)
         
         return render_template('ders_notu_filtre.html',
                             ders_notlari=ders_notlari,
