@@ -18,6 +18,7 @@ Disallow: /ilerleme-patikasi
 # API ve dinamik içerik
 Disallow: /api/
 Disallow: /get_
+Disallow: /ara
 
 # Yüklenen dosyalar
 Disallow: /static/uploads/

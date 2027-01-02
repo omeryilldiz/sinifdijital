@@ -244,3 +244,40 @@ def test_shorts_list_bulk_delete_and_delete_all():
                 if adm:
                     db.session.delete(adm)
             db.session.commit()
+
+
+def test_homepage_search_band_and_search_page(client):
+    home_html = client.get("/").get_data(as_text=True)
+    assert "sdHomeSearchInput" in home_html
+    assert 'action="/ara"' in home_html
+
+    r_ara = client.get("/ara?q=matematik")
+    assert r_ara.status_code == 200
+    ara_html = r_ara.get_data(as_text=True)
+    assert 'content="noindex, follow"' in ara_html
+    assert '<ins class="adsbygoogle"' not in ara_html
+
+    robots = client.get("/robots.txt").get_data(as_text=True)
+    assert "Disallow: /ara" in robots
+
+
+def test_api_site_search_and_turkish_folding(client):
+    r_short = client.get("/api/search?q=a")
+    assert r_short.status_code == 200
+    assert r_short.get_json()["counts"]["total"] == 0
+
+    from SF.services.search_service import _normalize_tr
+    assert _normalize_tr("İstatistiksel Olasılık Üslü Sayılar") == "istatistiksel olasilik uslu sayilar"
+
+    with app.app_context():
+        ic = Icerik.query.first()
+        baslik = ic.baslik if ic else None
+
+    if baslik:
+        folded_word = _normalize_tr(baslik).split()[0]
+        if len(folded_word) >= 2:
+            r = client.get(f"/api/search?q={folded_word}")
+            assert r.status_code == 200
+            data = r.get_json()
+            assert data["counts"]["lessons"] >= 1
+            assert any(item["title"] == baslik for item in data["lessons"])

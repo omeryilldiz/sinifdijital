@@ -1022,6 +1022,51 @@ def home():
     return render_template('home.html', title='Ana Sayfa', slides=slides, recent_lessons=recent_lessons)
 
 
+@app.route('/api/search')
+@limiter.limit("60 per minute", key_func=lambda: get_remote_address())
+def api_site_search():
+    """Ana sayfa canlı arama önerileri API'si."""
+    from SF.services.search_service import SiteSearchService
+    q = (request.args.get('q') or '').strip()[:100]
+    sinif_id = request.args.get('sinif_id', type=int)
+    results = SiteSearchService.search(q, sinif_id=sinif_id, lesson_limit=5, pdf_limit=3, video_limit=3)
+    return jsonify(results)
+
+
+@app.route('/ara')
+@limiter.limit("60 per minute", key_func=lambda: get_remote_address())
+def site_search():
+    """Site içi arama sonuç sayfası (noindex)."""
+    from SF.services.search_service import SiteSearchService
+    q = (request.args.get('q') or '').strip()[:100]
+    sinif_id = request.args.get('sinif_id', type=int)
+    tip = (request.args.get('tip') or 'all').strip()
+    if tip not in ('all', 'konu', 'pdf', 'video'):
+        tip = 'all'
+
+    results = (
+        SiteSearchService.search(q, sinif_id=sinif_id)
+        if len(q) >= 2
+        else {
+            'query': q,
+            'lessons': [],
+            'pdfs': [],
+            'videos': [],
+            'counts': {'lessons': 0, 'pdfs': 0, 'videos': 0, 'total': 0},
+        }
+    )
+    quick_queries = ['TYT Matematik', 'AYT Matematik', '9. Sınıf Olasılık', 'Üslü Sayılar', '1. Dönem Sınav']
+    return render_template(
+        'search_results.html',
+        q=q,
+        sinif_id=sinif_id,
+        tip=tip,
+        results=results,
+        siniflar=get_ordered_siniflar(),
+        quick_queries=quick_queries,
+    )
+
+
 
 @app.route('/<slug>')
 def sinif(slug):

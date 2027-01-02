@@ -1,0 +1,294 @@
+{% extends "layout.html" %}
+
+{% block robots_meta %}noindex, follow{% endblock %}
+{% block title %}{% if q %}"{{ q }}" Arama Sonuçları | Sınıf Dijital{% else %}Site İçi Arama | Sınıf Dijital{% endif %}{% endblock %}
+{% block meta_description %}Sınıf Dijital içinde konu anlatımları, PDF ders notları ve ders videolarını hızlıca arayın.{% endblock %}
+
+{% block styles %}
+{{ super() }}
+<style>
+    .sd-search-page {
+        background: #F8FAFC;
+        min-height: 70vh;
+        padding: 2.5rem 0 4rem;
+    }
+
+    .sd-search-panel {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .sd-search-tabs .nav-link {
+        color: #475569;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 0.45rem 1rem;
+        border: 1px solid #E2E8F0;
+        background: #FFFFFF;
+    }
+
+    .sd-search-tabs .nav-link.active {
+        background: #00457C;
+        border-color: #00457C;
+        color: #FFFFFF;
+    }
+
+    .sd-result-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 1.25rem;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sd-result-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(0, 69, 124, 0.08);
+        border-color: #CBD5E1;
+    }
+
+    .sd-result-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #00457C;
+        background: #EFF6FF;
+        border: 1px solid #DBEAFE;
+        border-radius: 999px;
+        padding: 0.25rem 0.7rem;
+    }
+
+    .sd-search-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.38rem 0.85rem;
+        border-radius: 999px;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        color: #00457C;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .sd-search-chip:hover {
+        background: #EFF6FF;
+        border-color: #00A5AD;
+        color: #00457C;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sd-search-page">
+    <div class="container">
+        <!-- Üst Arama Paneli -->
+        <div class="sd-search-panel mb-4">
+            <h1 class="h3 fw-bold mb-3" style="color: #00457C; font-family: 'Montserrat', sans-serif;">
+                <i class="bi bi-search me-2" style="color: #00A5AD;" aria-hidden="true"></i>Konu, PDF ve Video Ara
+            </h1>
+            <form method="GET" action="{{ url_for('site_search') }}" class="row g-2 align-items-center" role="search">
+                <div class="col-md-6">
+                    <label for="searchPageQuery" class="visually-hidden">Arama terimi</label>
+                    <input type="search" name="q" id="searchPageQuery" class="form-control form-control-lg"
+                           value="{{ q or '' }}" placeholder="Konu, ünite, PDF veya video ara..." required minlength="2">
+                </div>
+                <div class="col-md-4">
+                    <label for="searchPageSinif" class="visually-hidden">Sınıf seç</label>
+                    <select name="sinif_id" id="searchPageSinif" class="form-select form-select-lg">
+                        <option value="">Tüm Sınıflar</option>
+                        {% for s in siniflar %}
+                        <option value="{{ s.id }}" {% if sinif_id == s.id %}selected{% endif %}>{{ s.sinif }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-lg text-white fw-semibold" style="background-color: #00457C;">
+                        Ara
+                    </button>
+                </div>
+                {% if tip and tip != 'all' %}
+                <input type="hidden" name="tip" value="{{ tip }}">
+                {% endif %}
+            </form>
+
+            {% if q and q|length >= 2 %}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
+                <div class="small text-muted">
+                    <strong>"{{ q }}"</strong> için toplam <strong>{{ results.counts.total }}</strong> sonuç bulundu.
+                </div>
+                <ul class="nav nav-pills sd-search-tabs gap-2">
+                    <li class="nav-item">
+                        <a class="nav-link {{ 'active' if tip == 'all' }}"
+                           href="{{ url_for('site_search', q=q, sinif_id=sinif_id, tip='all') }}">
+                            Tümü ({{ results.counts.total }})
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ 'active' if tip == 'konu' }}"
+                           href="{{ url_for('site_search', q=q, sinif_id=sinif_id, tip='konu') }}">
+                            Konu Anlatımları ({{ results.counts.lessons }})
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ 'active' if tip == 'pdf' }}"
+                           href="{{ url_for('site_search', q=q, sinif_id=sinif_id, tip='pdf') }}">
+                            PDF Notlar ({{ results.counts.pdfs }})
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ 'active' if tip == 'video' }}"
+                           href="{{ url_for('site_search', q=q, sinif_id=sinif_id, tip='video') }}">
+                            Videolar &amp; Shorts ({{ results.counts.videos }})
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if not q or q|length < 2 %}
+        <!-- Boş / Kısa Sorgu Durumu -->
+        <div class="sd-search-panel text-center py-5">
+            <i class="bi bi-compass fs-1 mb-3 d-block" style="color: #00A5AD;" aria-hidden="true"></i>
+            <h2 class="h5 fw-bold mb-2" style="color: #00457C;">Ne öğrenmek istersin?</h2>
+            <p class="text-muted mb-4">Arama yapmak için en az 2 karakter gir veya aşağıdaki popüler aramalardan birini seç:</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                {% for qq in quick_queries %}
+                <a href="{{ url_for('site_search', q=qq) }}" class="sd-search-chip">
+                    <i class="bi bi-search" aria-hidden="true"></i>{{ qq }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% elif results.counts.total == 0 %}
+        <!-- Sonuç Bulunamadı -->
+        <div class="sd-search-panel text-center py-5">
+            <i class="bi bi-search fs-1 text-muted mb-3 d-block" aria-hidden="true"></i>
+            <h2 class="h5 fw-bold mb-2" style="color: #00457C;">"{{ q }}" için sonuç bulunamadı</h2>
+            <p class="text-muted mb-4">Farklı bir anahtar kelime deneyebilir, sınıf filtresini kaldırabilir veya popüler başlıklara göz atabilirsin:</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                {% for qq in quick_queries %}
+                <a href="{{ url_for('site_search', q=qq) }}" class="sd-search-chip">
+                    <i class="bi bi-search" aria-hidden="true"></i>{{ qq }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+            <!-- Konu Anlatımları -->
+            {% if (tip in ('all', 'konu')) and results.lessons %}
+            <section class="mb-5">
+                <h2 class="h5 fw-bold mb-3 d-flex align-items-center gap-2" style="color: #00457C;">
+                    <i class="bi bi-book-half" style="color: #00A5AD;" aria-hidden="true"></i>
+                    Konu Anlatımları ({{ results.counts.lessons }})
+                </h2>
+                <div class="row g-3">
+                    {% for item in results.lessons %}
+                    <div class="col-md-6 col-lg-4">
+                        <article class="sd-result-card">
+                            <div class="mb-2">
+                                <span class="sd-result-badge">{{ item.sinif_adi }} · {{ item.ders_adi }}</span>
+                            </div>
+                            <h3 class="h6 fw-bold mb-1" style="color: #0F172A;">{{ item.title }}</h3>
+                            <p class="small text-muted mb-3">{{ item.unite_adi }}</p>
+                            <a href="{{ item.url }}" class="mt-auto fw-semibold text-decoration-none small" style="color: #00A5AD;">
+                                Konuyu Oku <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                            </a>
+                        </article>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- PDF Ders Notları -->
+            {% if (tip in ('all', 'pdf')) and results.pdfs %}
+            <section class="mb-5">
+                <h2 class="h5 fw-bold mb-3 d-flex align-items-center gap-2" style="color: #00457C;">
+                    <i class="bi bi-file-earmark-pdf-fill text-danger" aria-hidden="true"></i>
+                    PDF Ders Notları ({{ results.counts.pdfs }})
+                </h2>
+                <div class="row g-3">
+                    {% for item in results.pdfs %}
+                    <div class="col-md-6 col-lg-4">
+                        <article class="sd-result-card">
+                            <div class="mb-2">
+                                <span class="sd-result-badge">{{ item.sinif_adi }} · {{ item.ders_adi }}</span>
+                            </div>
+                            <h3 class="h6 fw-bold mb-1" style="color: #0F172A;">{{ item.title }}</h3>
+                            <p class="small text-muted mb-3">{{ item.icerik_baslik }}</p>
+                            <div class="mt-auto d-flex align-items-center justify-content-between gap-2">
+                                <a href="{{ item.url }}" class="fw-semibold text-decoration-none small" style="color: #00457C;">
+                                    Konuya Git <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                                </a>
+                                <a href="{{ item.pdf_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-download me-1" aria-hidden="true"></i>PDF
+                                </a>
+                            </div>
+                        </article>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- Videolar & Shorts -->
+            {% if (tip in ('all', 'video')) and results.videos %}
+            <section class="mb-4">
+                <h2 class="h5 fw-bold mb-3 d-flex align-items-center gap-2" style="color: #00457C;">
+                    <i class="bi bi-play-btn-fill text-danger" aria-hidden="true"></i>
+                    Videolar &amp; Shorts ({{ results.counts.videos }})
+                </h2>
+                <div class="row g-3">
+                    {% for item in results.videos %}
+                    <div class="col-md-6 col-lg-4">
+                        <article class="sd-result-card">
+                            <div class="mb-2 d-flex align-items-center gap-2 flex-wrap">
+                                {% if item.is_short %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                                    <i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>Shorts
+                                </span>
+                                {% else %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                    <i class="bi bi-play-circle-fill me-1" aria-hidden="true"></i>Video
+                                </span>
+                                {% endif %}
+                                <span class="sd-result-badge">{{ item.sinif_adi }} · {{ item.ders_adi }}</span>
+                            </div>
+                            <h3 class="h6 fw-bold mb-1" style="color: #0F172A;">{{ item.title }}</h3>
+                            <p class="small text-muted mb-3">{{ item.icerik_baslik }}</p>
+                            <a href="{{ item.url }}" class="mt-auto fw-semibold text-decoration-none small" style="color: #00A5AD;">
+                                Derste İzle <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                            </a>
+                        </article>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% if q and q|length >= 2 %}
+<script>
+if (typeof window.sfTrackEvent === 'function') {
+    window.sfTrackEvent('search', { search_term: {{ q|tojson }} });
+}
+</script>
+{% endif %}
+{% endblock %}
