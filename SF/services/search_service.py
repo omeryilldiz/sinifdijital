@@ -1,3 +1,4 @@
+import html as html_module
 import re
 from flask import url_for
 from unidecode import unidecode
@@ -20,7 +21,7 @@ def _normalize_tr(text):
 class SiteSearchService:
     """Konu anlatımları, PDF ders notları ve videolar için önbellekli site içi arama servisi."""
 
-    CACHE_KEY = 'site_search_index_v1'
+    CACHE_KEY = 'site_search_index_v2'
     CACHE_TTL = 300
 
     @classmethod
@@ -54,6 +55,8 @@ class SiteSearchService:
             .all()
         )
         for ic_id, baslik, ic_slug, u_ad, u_slug, d_ad, d_slug, s_id, s_ad, s_slug in lesson_rows:
+            baslik = html_module.unescape(baslik or '')
+            u_ad = html_module.unescape(u_ad or '')
             norm_title = _normalize_tr(baslik)
             norm_full = _normalize_tr(f'{s_ad} {d_ad} {u_ad} {baslik}')
             lessons.append({
@@ -92,6 +95,9 @@ class SiteSearchService:
             .all()
         )
         for p_id, p_title, dosya_adi, ic_title, ic_slug, u_ad, u_slug, d_ad, d_slug, s_id, s_ad, s_slug in pdf_rows:
+            p_title = html_module.unescape(p_title or '')
+            ic_title = html_module.unescape(ic_title or '')
+            u_ad = html_module.unescape(u_ad or '')
             norm_title = _normalize_tr(p_title)
             norm_full = _normalize_tr(f'{s_ad} {d_ad} {u_ad} {ic_title} {p_title} pdf')
             pdfs.append({
@@ -133,7 +139,9 @@ class SiteSearchService:
             .all()
         )
         for v_id, v_title, v_url, ic_title, ic_slug, u_ad, u_slug, d_ad, d_slug, s_id, s_ad, s_slug in video_rows:
-            display_title = (v_title or '').strip() or ic_title
+            ic_title = html_module.unescape(ic_title or '')
+            u_ad = html_module.unescape(u_ad or '')
+            display_title = html_module.unescape((v_title or '').strip()) or ic_title
             is_short = '/shorts/' in (v_url or '').lower()
             norm_title = _normalize_tr(display_title)
             norm_full = _normalize_tr(

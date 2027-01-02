@@ -8238,7 +8238,7 @@ def video_ekle():
             try:
                 # ✅ Form verilerini güvenli şekilde al
                 video_url = SecurityService.sanitize_input(form.video_url.data, 500)
-                video_title = SecurityService.sanitize_input(form.video_title.data, 200)
+                video_title = ' '.join((form.video_title.data or '').split())[:200]
                 icerik_id = form.icerik.data
                 sira = form.sira.data
                 
@@ -8516,7 +8516,7 @@ def edit_video(id):
             try:
                 # ✅ Form verilerini güvenli şekilde al
                 new_video_url = SecurityService.sanitize_input(form.video_url.data, 500)
-                new_video_title = SecurityService.sanitize_input(form.video_title.data, 200)
+                new_video_title = ' '.join((form.video_title.data or '').split())[:200]
                 new_icerik_id = form.icerik.data
                 new_sira = form.sira.data
                 
@@ -8655,7 +8655,7 @@ def shorts_ekle():
         if form.validate_on_submit():
             try:
                 video_url = SecurityService.sanitize_input(form.video_url.data, 500)
-                video_title = SecurityService.sanitize_input(form.video_title.data, 200)
+                video_title = ' '.join((form.video_title.data or '').split())[:200]
                 icerik_id = form.icerik.data
                 sira = form.sira.data
 
@@ -8963,7 +8963,7 @@ def edit_shorts(id):
         if form.validate_on_submit():
             try:
                 new_video_url = SecurityService.sanitize_input(form.video_url.data, 500)
-                new_video_title = SecurityService.sanitize_input(form.video_title.data, 200)
+                new_video_title = ' '.join((form.video_title.data or '').split())[:200]
                 new_icerik_id = form.icerik.data
                 new_sira = form.sira.data
 

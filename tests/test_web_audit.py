@@ -281,3 +281,36 @@ def test_api_site_search_and_turkish_folding(client):
             data = r.get_json()
             assert data["counts"]["lessons"] >= 1
             assert any(item["title"] == baslik for item in data["lessons"])
+
+    # Verify HTML entity unescaping in video search results
+    with app.app_context():
+        ic = Icerik.query.first()
+        if ic:
+            v = VideoIcerik(
+                icerik_id=ic.id,
+                video_url="https://youtube.com/shorts/TESTENT0001",
+                video_title="&quot;Test&quot; 2&#x27;ye Böl",
+                sira=1,
+                aktif=True,
+            )
+            db.session.add(v)
+            db.session.commit()
+            vid = v.id
+        else:
+            vid = None
+
+    if vid:
+        from SF.services.search_service import SiteSearchService
+        try:
+            SiteSearchService.invalidate_cache()
+            res = SiteSearchService.search("Test 2")
+            titles = [item["title"] for item in res["videos"]]
+            assert '"Test" 2\'ye Böl' in titles
+            assert not any("&quot;" in t or "&#x27;" in t for t in titles)
+        finally:
+            with app.app_context():
+                obj = db.session.get(VideoIcerik, vid)
+                if obj:
+                    db.session.delete(obj)
+                    db.session.commit()
+            SiteSearchService.invalidate_cache()
