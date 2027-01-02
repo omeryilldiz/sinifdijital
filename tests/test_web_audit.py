@@ -5,7 +5,7 @@ import pytest
 
 from SF import app, db
 from SF.config import Config
-from SF.models import Sinif, User, Icerik, Unite, Ders
+from SF.models import Sinif, User, Icerik, Unite, Ders, VideoIcerik
 from SF.routes import _is_safe_redirect_url
 
 
@@ -142,3 +142,105 @@ def test_ckeditor_gpl_and_dead_templates_removed():
         "SF/templates/sidebar_test.html",
     ):
         assert not os.path.exists(f"/root/SF/{dead}"), f"Dead template still exists: {dead}"
+
+
+def test_shorts_routes_require_admin(client):
+    assert client.get("/shorts", follow_redirects=False).status_code == 302
+    assert client.post("/shorts_bulk_delete", follow_redirects=False).status_code == 302
+    assert client.post("/shorts_delete_all", follow_redirects=False).status_code == 302
+
+
+def test_shorts_list_bulk_delete_and_delete_all():
+    with app.app_context():
+        ic = Icerik.query.first()
+        if not ic:
+            pytest.skip("Local DB has no Icerik row")
+        admin_user = User.query.filter_by(role="admin").first()
+        created_admin = False
+        if not admin_user:
+            admin_user = User(
+                username="__test_shorts_admin__",
+                email="__test_shorts_admin__@example.com",
+                password="x",
+                role="admin",
+                is_active=True,
+            )
+            db.session.add(admin_user)
+            db.session.commit()
+            created_admin = True
+
+        s1 = VideoIcerik(icerik_id=ic.id, video_url="https://youtube.com/shorts/TESTSHORT01", video_title="__TEST_SH_1__", sira=1, aktif=True)
+        s2 = VideoIcerik(icerik_id=ic.id, video_url="https://youtube.com/shorts/TESTSHORT02", video_title="__TEST_SH_2__", sira=2, aktif=True)
+        s3 = VideoIcerik(icerik_id=ic.id, video_url="https://youtube.com/shorts/TESTSHORT03", video_title="__TEST_SH_3__", sira=3, aktif=False)
+        reg = VideoIcerik(icerik_id=ic.id, video_url="https://www.youtube.com/watch?v=TESTREG0001", video_title="__TEST_SH_REG__", sira=1, aktif=True)
+        db.session.add_all([s1, s2, s3, reg])
+        db.session.commit()
+        ids = {"s1": s1.id, "s2": s2.id, "s3": s3.id, "reg": reg.id, "ic_id": ic.id, "admin_id": admin_user.id}
+
+    prev_csrf = app.config.get("WTF_CSRF_ENABLED", True)
+    app.config["WTF_CSRF_ENABLED"] = False
+    try:
+        with app.test_client() as c:
+            with c.session_transaction() as sess:
+                sess["_user_id"] = str(ids["admin_id"])
+                sess["_fresh"] = True
+
+            # 1. Search & Sort
+            r = c.get("/shorts?q=__TEST_SH_&sort=newest")
+            assert r.status_code == 200
+            html = r.get_data(as_text=True)
+            assert "__TEST_SH_1__" in html
+            assert "__TEST_SH_3__" in html
+            assert "__TEST_SH_REG__" not in html
+            assert "Tümünü Sil" in html
+
+            # 2. Bulk delete s1 + attempt to pass regular video ID (must NOT delete regular video)
+            r_bulk = c.post(
+                "/shorts_bulk_delete",
+                data={"selected_short_ids": [str(ids["s1"]), str(ids["reg"])], "q": "__TEST_SH_"},
+                follow_redirects=False,
+            )
+            assert r_bulk.status_code == 302
+            assert "q=__TEST_SH_" in (r_bulk.headers.get("Location") or "")
+
+            with app.app_context():
+                assert db.session.get(VideoIcerik, ids["s1"]) is None
+                assert db.session.get(VideoIcerik, ids["reg"]) is not None
+                rem_s2 = db.session.get(VideoIcerik, ids["s2"])
+                rem_s3 = db.session.get(VideoIcerik, ids["s3"])
+                assert rem_s2 is not None and rem_s3 is not None
+                assert rem_s2.sira < rem_s3.sira
+
+            # 3. Delete all with wrong confirm_text must abort
+            r_bad = c.post(
+                "/shorts_delete_all",
+                data={"confirm_text": "sil", "q": "__TEST_SH_"},
+                follow_redirects=False,
+            )
+            assert r_bad.status_code == 302
+            with app.app_context():
+                assert db.session.get(VideoIcerik, ids["s2"]) is not None
+
+            # 4. Delete all with exact "SİL" and search filter deletes s2 & s3, keeps reg untouched
+            r_all = c.post(
+                "/shorts_delete_all",
+                data={"confirm_text": "SİL", "q": "__TEST_SH_"},
+                follow_redirects=False,
+            )
+            assert r_all.status_code == 302
+            with app.app_context():
+                assert db.session.get(VideoIcerik, ids["s2"]) is None
+                assert db.session.get(VideoIcerik, ids["s3"]) is None
+                assert db.session.get(VideoIcerik, ids["reg"]) is not None
+    finally:
+        app.config["WTF_CSRF_ENABLED"] = prev_csrf
+        with app.app_context():
+            for vid_id in (ids["s1"], ids["s2"], ids["s3"], ids["reg"]):
+                obj = db.session.get(VideoIcerik, vid_id)
+                if obj:
+                    db.session.delete(obj)
+            if created_admin:
+                adm = db.session.get(User, ids["admin_id"])
+                if adm:
+                    db.session.delete(adm)
+            db.session.commit()

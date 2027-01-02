@@ -1,24 +1,63 @@
 {% extends "admin_layout.html" %}
 {% block content %}
 <div class="container py-4">
+    <!-- Üst Başlık ve Ana Aksiyonlar -->
     <div class="row mb-4">
         <div class="col d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <h2 class="mb-1"><i class="bi bi-lightning-charge-fill text-primary me-2"></i>Sınıf Dijital Shorts</h2>
-                <p class="text-muted mb-0 small">Kendi hazırladığınız YouTube Shorts videoları (dış YouTube videolarından ayrı yönetilir)</p>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <h2 class="mb-0"><i class="bi bi-lightning-charge-fill text-primary me-2"></i>Sınıf Dijital Shorts</h2>
+                    {% if pagination %}
+                    <span class="badge rounded-pill {{ 'bg-info text-dark' if has_active_filter else 'bg-light text-dark border' }}">
+                        {{ 'Filtrelenen: ' if has_active_filter else 'Toplam: ' }}{{ pagination.total }} Shorts
+                    </span>
+                    {% endif %}
+                </div>
+                <p class="text-muted mb-0 small mt-1">Kendi hazırladığınız YouTube Shorts videoları (dış YouTube videolarından ayrı yönetilir)</p>
             </div>
-            <a href="{{ url_for('shorts_ekle') }}" class="btn btn-primary">
-                <i class="bi bi-plus-circle me-1"></i> Yeni Shorts Ekle
-            </a>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                {% if pagination and pagination.total > 0 %}
+                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteAllShortsModal">
+                    <i class="bi bi-trash3 me-1"></i> Tümünü Sil ({{ pagination.total }})
+                </button>
+                {% endif %}
+                <a href="{{ url_for('shorts_ekle') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-1"></i> Yeni Shorts Ekle
+                </a>
+            </div>
         </div>
     </div>
 
-    <!-- Filtreler -->
+    <!-- Filtreler ve Arama -->
     <div class="card mb-4">
         <div class="card-body">
-            <form method="GET" class="row g-3">
+            <form method="GET" action="{{ url_for('list_shorts') }}" class="row g-3">
+                <div class="col-md-6">
+                    <label for="q" class="form-label">Başlık veya URL Ara</label>
+                    <input type="text" name="q" id="q" class="form-control"
+                           value="{{ q or '' }}" placeholder="Örn: Olasılık veya video ID">
+                </div>
+
                 <div class="col-md-3">
-                    <label class="form-label">Sınıf</label>
+                    <label for="sort" class="form-label">Sıralama</label>
+                    <select name="sort" id="sort" class="form-select">
+                        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>En Yeni Eklenen</option>
+                        <option value="sira" {% if sort == 'sira' %}selected{% endif %}>Sıra Numarası (Artan)</option>
+                        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>En Eski Eklenen</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-funnel me-1"></i> Filtrele
+                    </button>
+                    <a href="{{ url_for('list_shorts') }}" class="btn btn-secondary" title="Filtreleri Temizle">
+                        Temizle
+                    </a>
+                </div>
+
+                <div class="col-md-3">
+                    <label for="sinif" class="form-label">Sınıf</label>
                     <select name="sinif_id" id="sinif" class="form-select">
                         <option value="">Tüm Sınıflar</option>
                         {% for sinif in siniflar %}
@@ -30,7 +69,7 @@
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label">Ders</label>
+                    <label for="ders" class="form-label">Ders</label>
                     <select name="ders_id" id="ders" class="form-select">
                         <option value="">Tüm Dersler</option>
                         {% for ders in dersler %}
@@ -42,7 +81,7 @@
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label">Ünite</label>
+                    <label for="unite" class="form-label">Ünite</label>
                     <select name="unite_id" id="unite" class="form-select">
                         <option value="">Tüm Üniteler</option>
                         {% for unite in uniteler %}
@@ -54,7 +93,7 @@
                 </div>
 
                 <div class="col-md-3">
-                    <label class="form-label">İçerik</label>
+                    <label for="icerik" class="form-label">İçerik</label>
                     <select name="icerik_id" id="icerik" class="form-select">
                         <option value="">Tüm İçerikler</option>
                         {% for icerik in icerikler %}
@@ -64,12 +103,25 @@
                         {% endfor %}
                     </select>
                 </div>
-
-                <div class="col-12">
-                    <button type="submit" class="btn btn-primary">Filtrele</button>
-                    <a href="{{ url_for('list_shorts') }}" class="btn btn-secondary">Filtreleri Temizle</a>
-                </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Dinamik Toplu İşlem Çubuğu -->
+    <div id="bulkActionBar" class="card bg-light border-danger-subtle mb-3 shadow-sm" style="display: none;">
+        <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-check2-square text-primary fs-5 me-2"></i>
+                <span class="fw-semibold"><span id="selectedCount" class="badge bg-primary me-1">0</span> Shorts seçildi</span>
+                <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none ms-2" id="btnClearSelection">
+                    <i class="bi bi-x-lg me-1"></i>Seçimi Temizle
+                </button>
+            </div>
+            <div>
+                <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#bulkDeleteShortsModal">
+                    <i class="bi bi-trash me-1"></i> Seçilenleri Sil
+                </button>
+            </div>
         </div>
     </div>
 
@@ -80,34 +132,57 @@
                 <table class="table table-hover align-middle">
                     <thead>
                         <tr>
+                            <th style="width: 40px;" class="text-center">
+                                <input type="checkbox" class="form-check-input" id="selectAllCheckbox" title="Bu sayfadaki tümünü seç / kaldır">
+                            </th>
                             <th>Sıra</th>
                             <th>Önizleme</th>
-                            <th>Başlık</th>
-                            <th>Shorts URL</th>
-                            <th>İçerik</th>
-                            <th>Ünite</th>
-                            <th>İşlemler</th>
+                            <th>Başlık &amp; URL</th>
+                            <th>Sınıf / Ders</th>
+                            <th>Ünite / İçerik</th>
+                            <th>Durum</th>
+                            <th class="text-end">İşlemler</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for short in shorts_list %}
                         <tr>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input short-checkbox" value="{{ short.id }}" aria-label="{{ short.video_title }} seç">
+                            </td>
                             <td><span class="badge bg-light text-dark border">{{ short.sira }}</span></td>
                             <td>
                                 {% if short.thumbnail_url %}
                                 <img src="{{ short.thumbnail_url }}" alt="{{ short.video_title }}"
-                                     style="width: 36px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0;">
+                                     style="width: 36px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0;" loading="lazy">
                                 {% endif %}
                             </td>
-                            <td class="fw-medium">{{ short.video_title }}</td>
                             <td>
-                                <a href="{{ short.video_url }}" target="_blank" rel="noopener" class="text-truncate d-inline-block" style="max-width: 220px;">
+                                <div class="fw-medium">{{ short.video_title }}</div>
+                                <a href="{{ short.video_url }}" target="_blank" rel="noopener noreferrer" class="text-truncate d-inline-block small text-muted" style="max-width: 240px;">
                                     {{ short.video_url }}
                                 </a>
                             </td>
-                            <td>{{ short.icerik.baslik }}</td>
-                            <td>{{ short.icerik.unite.unite }}</td>
                             <td>
+                                {% if short.icerik and short.icerik.unite and short.icerik.unite.ders %}
+                                <span class="badge bg-light text-dark border">{{ short.icerik.unite.ders.sinif.sinif }}</span>
+                                <div class="small text-muted mt-1">{{ short.icerik.unite.ders.ders_adi }}</div>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="fw-medium small">{{ short.icerik.baslik if short.icerik else '-' }}</div>
+                                <div class="small text-muted">{{ short.icerik.unite.unite if short.icerik and short.icerik.unite else '-' }}</div>
+                            </td>
+                            <td>
+                                {% if short.aktif %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Aktif</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Pasif</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
                                 <div class="btn-group">
                                     <a href="{{ url_for('edit_shorts', id=short.id) }}" class="btn btn-sm btn-primary" title="Düzenle">
                                         <i class="bi bi-pencil-square"></i>
@@ -120,13 +195,20 @@
                                 <form id="delete-short-form-{{ short.id }}"
                                       action="{{ url_for('delete_shorts', id=short.id) }}"
                                       method="POST" style="display: none;">
-                                    {{ form.csrf_token }}
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    {% if sinif_id %}<input type="hidden" name="sinif_id" value="{{ sinif_id }}">{% endif %}
+                                    {% if ders_id %}<input type="hidden" name="ders_id" value="{{ ders_id }}">{% endif %}
+                                    {% if unite_id %}<input type="hidden" name="unite_id" value="{{ unite_id }}">{% endif %}
+                                    {% if icerik_id %}<input type="hidden" name="icerik_id" value="{{ icerik_id }}">{% endif %}
+                                    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                                    {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+                                    {% if pagination and pagination.page > 1 %}<input type="hidden" name="page" value="{{ pagination.page }}">{% endif %}
                                 </form>
                             </td>
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">Henüz Shorts videosu eklenmemiş.</td>
+                            <td colspan="8" class="text-center text-muted py-4">Eşleşen Shorts videosu bulunamadı.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -134,19 +216,29 @@
             </div>
 
             {% if pagination and pagination.pages > 1 %}
-            <nav aria-label="Page navigation">
-                <ul class="pagination justify-content-center">
-                    {% for page in pagination.iter_pages() %}
-                        {% if page %}
-                            <li class="page-item {% if page == pagination.page %}active{% endif %}">
-                                <a class="page-link" href="{{ url_for('list_shorts', page=page, sinif_id=sinif_id, ders_id=ders_id, unite_id=unite_id, icerik_id=icerik_id) }}">
-                                    {{ page }}
+            <nav aria-label="Sayfalama" class="mt-3">
+                <ul class="pagination justify-content-center flex-wrap mb-0">
+                    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('list_shorts', page=pagination.prev_num, sinif_id=sinif_id, ders_id=ders_id, unite_id=unite_id, icerik_id=icerik_id, q=q or None, sort=sort) if pagination.has_prev else '#' }}">
+                            &laquo; Önceki
+                        </a>
+                    </li>
+                    {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                        {% if p %}
+                            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                                <a class="page-link" href="{{ url_for('list_shorts', page=p, sinif_id=sinif_id, ders_id=ders_id, unite_id=unite_id, icerik_id=icerik_id, q=q or None, sort=sort) }}">
+                                    {{ p }}
                                 </a>
                             </li>
                         {% else %}
                             <li class="page-item disabled"><span class="page-link">...</span></li>
                         {% endif %}
                     {% endfor %}
+                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('list_shorts', page=pagination.next_num, sinif_id=sinif_id, ders_id=ders_id, unite_id=unite_id, icerik_id=icerik_id, q=q or None, sort=sort) if pagination.has_next else '#' }}">
+                            Sonraki &raquo;
+                        </a>
+                    </li>
                 </ul>
             </nav>
             {% endif %}
@@ -154,59 +246,212 @@
     </div>
 </div>
 
+<!-- Seçilenleri Sil Modalı -->
+<div class="modal fade" id="bulkDeleteShortsModal" tabindex="-1" aria-labelledby="bulkDeleteShortsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="bulkDeleteForm" method="POST" action="{{ url_for('bulk_delete_shorts') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if sinif_id %}<input type="hidden" name="sinif_id" value="{{ sinif_id }}">{% endif %}
+                {% if ders_id %}<input type="hidden" name="ders_id" value="{{ ders_id }}">{% endif %}
+                {% if unite_id %}<input type="hidden" name="unite_id" value="{{ unite_id }}">{% endif %}
+                {% if icerik_id %}<input type="hidden" name="icerik_id" value="{{ icerik_id }}">{% endif %}
+                {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+                {% if pagination and pagination.page > 1 %}<input type="hidden" name="page" value="{{ pagination.page }}">{% endif %}
+                <div id="bulkDeleteHiddenIds"></div>
+
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="bulkDeleteShortsModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Seçilen Shorts Videolarını Sil
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        Seçili <strong id="modalSelectedCount">0</strong> adet YouTube Shorts videosu kalıcı olarak silinecektir.
+                    </p>
+                    <p class="small text-muted mb-0">
+                        İlgili konularda kalan diğer Shorts videolarının sıra numaraları otomatik olarak yeniden düzenlenir.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-1"></i> Evet, Seçilenleri Sil
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Tümünü Sil Modalı ("SİL" Onaylı) -->
+<div class="modal fade" id="deleteAllShortsModal" tabindex="-1" aria-labelledby="deleteAllShortsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="deleteAllForm" method="POST" action="{{ url_for('delete_all_shorts') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if sinif_id %}<input type="hidden" name="sinif_id" value="{{ sinif_id }}">{% endif %}
+                {% if ders_id %}<input type="hidden" name="ders_id" value="{{ ders_id }}">{% endif %}
+                {% if unite_id %}<input type="hidden" name="unite_id" value="{{ unite_id }}">{% endif %}
+                {% if icerik_id %}<input type="hidden" name="icerik_id" value="{{ icerik_id }}">{% endif %}
+                {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+                {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="deleteAllShortsModalLabel">
+                        <i class="bi bi-shield-exclamation me-2"></i>Kapsamdaki Tüm Shorts Videolarını Sil
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger mb-3">
+                        <div class="fw-bold mb-1">Bu işlem geri alınamaz!</div>
+                        <div class="small">
+                            <strong>Kapsam:</strong> {{ filter_scope_label }}<br>
+                            <strong>Silinecek adet:</strong> {{ pagination.total if pagination else 0 }} YouTube Shorts
+                        </div>
+                    </div>
+                    <label for="deleteAllConfirmInput" class="form-label fw-semibold">
+                        Onaylamak için aşağıdaki kutuya büyük harflerle <code>SİL</code> yazın:
+                    </label>
+                    <input type="text" name="confirm_text" id="deleteAllConfirmInput" class="form-control"
+                           placeholder="SİL" autocomplete="off" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" id="btnConfirmDeleteAll" class="btn btn-danger" disabled>
+                        <i class="bi bi-trash3 me-1"></i> Kalıcı Olarak Tümünü Sil
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
-document.getElementById('sinif').addEventListener('change', function() {
-    if (!this.value) {
-        document.getElementById('ders').innerHTML = '<option value="">Tüm Dersler</option>';
-        document.getElementById('unite').innerHTML = '<option value="">Tüm Üniteler</option>';
-        document.getElementById('icerik').innerHTML = '<option value="">Tüm İçerikler</option>';
-        return;
-    }
-    fetch('/get_dersler/' + this.value)
-        .then(response => response.json())
-        .then(data => {
-            let dersSelect = document.getElementById('ders');
-            dersSelect.innerHTML = '<option value="">Tüm Dersler</option>';
-            data.forEach(ders => {
-                dersSelect.innerHTML += `<option value="${ders.id}">${ders.ders_adi}</option>`;
-            });
-            document.getElementById('unite').innerHTML = '<option value="">Tüm Üniteler</option>';
-            document.getElementById('icerik').innerHTML = '<option value="">Tüm İçerikler</option>';
-        });
-});
+(function() {
+    'use strict';
 
-document.getElementById('ders').addEventListener('change', function() {
-    if (!this.value) {
-        document.getElementById('unite').innerHTML = '<option value="">Tüm Üniteler</option>';
-        document.getElementById('icerik').innerHTML = '<option value="">Tüm İçerikler</option>';
-        return;
+    function resetSelect(selectEl, placeholderText) {
+        if (!selectEl) return;
+        selectEl.replaceChildren(new Option(placeholderText, ''));
     }
-    fetch('/get_uniteler/' + this.value)
-        .then(response => response.json())
-        .then(data => {
-            let uniteSelect = document.getElementById('unite');
-            uniteSelect.innerHTML = '<option value="">Tüm Üniteler</option>';
-            data.forEach(unite => {
-                uniteSelect.innerHTML += `<option value="${unite.id}">${unite.unite}</option>`;
-            });
-            document.getElementById('icerik').innerHTML = '<option value="">Tüm İçerikler</option>';
-        });
-});
 
-document.getElementById('unite').addEventListener('change', function() {
-    if (!this.value) {
-        document.getElementById('icerik').innerHTML = '<option value="">Tüm İçerikler</option>';
-        return;
-    }
-    fetch('/get_icerikler/' + this.value)
-        .then(response => response.json())
-        .then(data => {
-            let icerikSelect = document.getElementById('icerik');
-            icerikSelect.innerHTML = '<option value="">Tüm İçerikler</option>';
-            data.forEach(icerik => {
-                icerikSelect.innerHTML += `<option value="${icerik.id}">${icerik.baslik}</option>`;
-            });
+    const sinifSelect = document.getElementById('sinif');
+    const dersSelect = document.getElementById('ders');
+    const uniteSelect = document.getElementById('unite');
+    const icerikSelect = document.getElementById('icerik');
+
+    if (sinifSelect) {
+        sinifSelect.addEventListener('change', function() {
+            resetSelect(dersSelect, 'Tüm Dersler');
+            resetSelect(uniteSelect, 'Tüm Üniteler');
+            resetSelect(icerikSelect, 'Tüm İçerikler');
+            if (!this.value) return;
+            fetch('/get_dersler/' + encodeURIComponent(this.value))
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => {
+                    data.forEach(d => dersSelect.add(new Option(d.ders_adi, d.id)));
+                })
+                .catch(() => {});
         });
-});
+    }
+
+    if (dersSelect) {
+        dersSelect.addEventListener('change', function() {
+            resetSelect(uniteSelect, 'Tüm Üniteler');
+            resetSelect(icerikSelect, 'Tüm İçerikler');
+            if (!this.value) return;
+            fetch('/get_uniteler/' + encodeURIComponent(this.value))
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => {
+                    data.forEach(u => uniteSelect.add(new Option(u.unite, u.id)));
+                })
+                .catch(() => {});
+        });
+    }
+
+    if (uniteSelect) {
+        uniteSelect.addEventListener('change', function() {
+            resetSelect(icerikSelect, 'Tüm İçerikler');
+            if (!this.value) return;
+            fetch('/get_icerikler/' + encodeURIComponent(this.value))
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => {
+                    data.forEach(i => icerikSelect.add(new Option(i.baslik, i.id)));
+                })
+                .catch(() => {});
+        });
+    }
+
+    // Seçmeli silme checkbox yönetimi
+    const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+    const rowCheckboxes = Array.from(document.querySelectorAll('.short-checkbox'));
+    const bulkActionBar = document.getElementById('bulkActionBar');
+    const selectedCountEl = document.getElementById('selectedCount');
+    const modalSelectedCountEl = document.getElementById('modalSelectedCount');
+    const btnClearSelection = document.getElementById('btnClearSelection');
+    const bulkDeleteHiddenIds = document.getElementById('bulkDeleteHiddenIds');
+
+    function syncSelectionUI() {
+        const checked = rowCheckboxes.filter(cb => cb.checked);
+        const count = checked.length;
+
+        if (selectedCountEl) selectedCountEl.textContent = count;
+        if (modalSelectedCountEl) modalSelectedCountEl.textContent = count;
+        if (bulkActionBar) bulkActionBar.style.display = count > 0 ? 'block' : 'none';
+
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = rowCheckboxes.length > 0 && count === rowCheckboxes.length;
+            selectAllCheckbox.indeterminate = count > 0 && count < rowCheckboxes.length;
+        }
+
+        if (bulkDeleteHiddenIds) {
+            bulkDeleteHiddenIds.replaceChildren();
+            checked.forEach(cb => {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'selected_short_ids';
+                inp.value = cb.value;
+                bulkDeleteHiddenIds.appendChild(inp);
+            });
+        }
+    }
+
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+            rowCheckboxes.forEach(cb => { cb.checked = selectAllCheckbox.checked; });
+            syncSelectionUI();
+        });
+    }
+
+    rowCheckboxes.forEach(cb => cb.addEventListener('change', syncSelectionUI));
+
+    if (btnClearSelection) {
+        btnClearSelection.addEventListener('click', function() {
+            rowCheckboxes.forEach(cb => { cb.checked = false; });
+            syncSelectionUI();
+        });
+    }
+
+    // Tümünü Sil modalı "SİL" doğrulaması
+    const deleteAllModal = document.getElementById('deleteAllShortsModal');
+    const confirmInput = document.getElementById('deleteAllConfirmInput');
+    const confirmBtn = document.getElementById('btnConfirmDeleteAll');
+
+    if (confirmInput && confirmBtn) {
+        confirmInput.addEventListener('input', function() {
+            confirmBtn.disabled = this.value.trim() !== 'SİL';
+        });
+    }
+    if (deleteAllModal && confirmInput && confirmBtn) {
+        deleteAllModal.addEventListener('hidden.bs.modal', function() {
+            confirmInput.value = '';
+            confirmBtn.disabled = true;
+        });
+    }
+})();
 </script>
 {% endblock %}

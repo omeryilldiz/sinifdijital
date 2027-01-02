@@ -8676,23 +8676,18 @@ def shorts_ekle():
         return redirect(url_for('admin'))
 
 
-@app.route('/shorts')
-@admin_required
-def list_shorts():
-    """Admin - YouTube Shorts Listesi"""
-    form = VideoForm()
-    page = request.args.get('page', 1, type=int)
-    per_page = 10
-
-    sinif_id = request.args.get('sinif_id', type=int)
-    ders_id = request.args.get('ders_id', type=int)
-    unite_id = request.args.get('unite_id', type=int)
-    icerik_id = request.args.get('icerik_id', type=int)
-
+def _build_shorts_filter_query(sinif_id=None, ders_id=None, unite_id=None, icerik_id=None, q=None, eager=False):
+    """Yalnızca YouTube Shorts kayıtlarını filtreleyen sorgu oluşturucu."""
     query = VideoIcerik.query.join(VideoIcerik.icerik).join(Icerik.unite).join(Unite.ders).join(Ders.sinif).filter(
         VideoIcerik.video_url.ilike('%/shorts/%')
     )
-
+    if eager:
+        query = query.options(
+            joinedload(VideoIcerik.icerik)
+            .joinedload(Icerik.unite)
+            .joinedload(Unite.ders)
+            .joinedload(Ders.sinif)
+        )
     if sinif_id:
         query = query.filter(Sinif.id == sinif_id)
     if ders_id:
@@ -8701,17 +8696,131 @@ def list_shorts():
         query = query.filter(Unite.id == unite_id)
     if icerik_id:
         query = query.filter(VideoIcerik.icerik_id == icerik_id)
+    if q:
+        like_q = f'%{q}%'
+        query = query.filter(db.or_(
+            VideoIcerik.video_title.ilike(like_q),
+            VideoIcerik.video_url.ilike(like_q)
+        ))
+    return query
 
-    query = query.order_by(VideoIcerik.sira.asc())
+
+def _renumber_shorts_for_icerikler(icerik_ids):
+    """Etkilenen içeriklerde kalan Shorts sıra numaralarını 1, 2, 3... olarak yeniden düzenler."""
+    for ic_id in sorted({i for i in icerik_ids if i}):
+        remaining = (
+            VideoIcerik.query
+            .filter(
+                VideoIcerik.icerik_id == ic_id,
+                VideoIcerik.video_url.ilike('%/shorts/%')
+            )
+            .order_by(VideoIcerik.sira.asc(), VideoIcerik.id.asc())
+            .all()
+        )
+        for idx, item in enumerate(remaining, start=1):
+            item.sira = idx
+
+
+def _shorts_redirect_params(src, include_page=True):
+    """Shorts listeleme filtre ve sıralama parametrelerini yönlendirme için toplar."""
+    params = {}
+    for key in ('sinif_id', 'ders_id', 'unite_id', 'icerik_id'):
+        raw = src.get(key)
+        if raw:
+            try:
+                val = int(raw)
+                if val > 0:
+                    params[key] = val
+            except (ValueError, TypeError):
+                pass
+    q_val = (src.get('q') or '').strip()
+    if q_val:
+        params['q'] = q_val
+    sort_val = (src.get('sort') or '').strip()
+    if sort_val in ('newest', 'oldest', 'sira'):
+        params['sort'] = sort_val
+    if include_page:
+        raw_page = src.get('page')
+        if raw_page:
+            try:
+                p_val = int(raw_page)
+                if p_val > 1:
+                    params['page'] = p_val
+            except (ValueError, TypeError):
+                pass
+    return params
+
+
+@app.route('/shorts')
+@admin_required
+def list_shorts():
+    """Admin - YouTube Shorts Listesi"""
+    form = VideoForm()
+    page = max(1, request.args.get('page', 1, type=int) or 1)
+    per_page = 25
+
+    sinif_id = request.args.get('sinif_id', type=int)
+    ders_id = request.args.get('ders_id', type=int)
+    unite_id = request.args.get('unite_id', type=int)
+    icerik_id = request.args.get('icerik_id', type=int)
+    q = (request.args.get('q') or '').strip()
+    raw_sort = (request.args.get('sort') or '').strip()
+    effective_sort = raw_sort if raw_sort in ('newest', 'oldest', 'sira') else ('sira' if icerik_id else 'newest')
+
+    query = _build_shorts_filter_query(
+        sinif_id=sinif_id,
+        ders_id=ders_id,
+        unite_id=unite_id,
+        icerik_id=icerik_id,
+        q=q,
+        eager=True,
+    )
+
+    if effective_sort == 'oldest':
+        query = query.order_by(VideoIcerik.id.asc())
+    elif effective_sort == 'sira':
+        query = query.order_by(VideoIcerik.sira.asc(), VideoIcerik.id.asc())
+    else:
+        query = query.order_by(VideoIcerik.id.desc())
 
     try:
         pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        if page > 1 and pagination.pages > 0 and page > pagination.pages:
+            redirect_params = _shorts_redirect_params(request.args, include_page=False)
+            if pagination.pages > 1:
+                redirect_params['page'] = pagination.pages
+            return redirect(url_for('list_shorts', **redirect_params))
+
         shorts_list = pagination.items
 
         siniflar = get_ordered_siniflar()
         dersler = get_ordered_dersler(sinif_id) if sinif_id else []
         uniteler = get_ordered_uniteler(ders_id) if ders_id else []
         icerikler = get_ordered_icerikler(unite_id) if unite_id else []
+
+        scope_parts = []
+        if sinif_id:
+            s_obj = db.session.get(Sinif, sinif_id)
+            if s_obj:
+                scope_parts.append(s_obj.sinif)
+        if ders_id:
+            d_obj = db.session.get(Ders, ders_id)
+            if d_obj:
+                scope_parts.append(d_obj.ders_adi)
+        if unite_id:
+            u_obj = db.session.get(Unite, unite_id)
+            if u_obj:
+                scope_parts.append(u_obj.unite)
+        if icerik_id:
+            i_obj = db.session.get(Icerik, icerik_id)
+            if i_obj:
+                scope_parts.append(i_obj.baslik)
+
+        filter_scope_label = ' › '.join(scope_parts) if scope_parts else 'Tüm Shorts Arşivi'
+        if q:
+            filter_scope_label += f' (Arama: "{q}")'
+
+        has_active_filter = bool(sinif_id or ders_id or unite_id or icerik_id or q)
 
         return render_template(
             'list_shorts.html',
@@ -8725,7 +8834,11 @@ def list_shorts():
             sinif_id=sinif_id,
             ders_id=ders_id,
             unite_id=unite_id,
-            icerik_id=icerik_id
+            icerik_id=icerik_id,
+            q=q,
+            sort=effective_sort,
+            has_active_filter=has_active_filter,
+            filter_scope_label=filter_scope_label,
         )
     except Exception as e:
         app.logger.error(f'Shorts listeleme hatası: {str(e)}')
@@ -8871,12 +8984,126 @@ def edit_shorts(id):
 @app.route('/shorts_delete/<int:id>', methods=['POST'])
 @admin_required
 def delete_shorts(id):
-    """Admin - YouTube Shorts Silme"""
+    """Admin - YouTube Shorts Tekil Silme"""
+    redirect_params = _shorts_redirect_params(request.form)
     video = VideoIcerik.query.get_or_404(id)
-    db.session.delete(video)
-    db.session.commit()
-    flash('YouTube Shorts başarıyla silindi.', 'success')
-    return redirect(url_for('list_shorts'))
+    if not video.is_short:
+        flash('Bu kayıt bir YouTube Shorts videosu değil.', 'warning')
+        return redirect(url_for('list_shorts', **redirect_params))
+    try:
+        affected_icerik_id = video.icerik_id
+        db.session.delete(video)
+        db.session.flush()
+        _renumber_shorts_for_icerikler([affected_icerik_id])
+        db.session.commit()
+        flash('YouTube Shorts başarıyla silindi.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Shorts tekil silme hatası (ID={id}): {str(e)}")
+        flash('YouTube Shorts silinirken bir hata oluştu.', 'danger')
+    return redirect(url_for('list_shorts', **redirect_params))
+
+
+@app.route('/shorts_bulk_delete', methods=['POST'])
+@admin_required
+def bulk_delete_shorts():
+    """Admin - Seçilen YouTube Shorts Videolarını Toplu Silme"""
+    redirect_params = _shorts_redirect_params(request.form)
+    raw_ids = request.form.getlist('selected_short_ids')
+
+    valid_ids = []
+    for sid in raw_ids:
+        try:
+            val = int(sid)
+            if val > 0:
+                valid_ids.append(val)
+        except (ValueError, TypeError):
+            continue
+
+    valid_ids = list(dict.fromkeys(valid_ids))
+    if not valid_ids:
+        flash('Lütfen silmek için en az bir Shorts videosu seçiniz.', 'warning')
+        return redirect(url_for('list_shorts', **redirect_params))
+
+    if len(valid_ids) > 500:
+        flash('Tek seferde en fazla 500 Shorts silebilirsiniz.', 'warning')
+        return redirect(url_for('list_shorts', **redirect_params))
+
+    try:
+        videos = VideoIcerik.query.filter(
+            VideoIcerik.id.in_(valid_ids),
+            VideoIcerik.video_url.ilike('%/shorts/%')
+        ).all()
+        if not videos:
+            flash('Seçilen Shorts videoları bulunamadı.', 'warning')
+            return redirect(url_for('list_shorts', **redirect_params))
+
+        target_ids = [v.id for v in videos]
+        affected_icerik_ids = {v.icerik_id for v in videos}
+
+        VideoIcerik.query.filter(VideoIcerik.id.in_(target_ids)).delete(synchronize_session=False)
+        db.session.flush()
+        _renumber_shorts_for_icerikler(affected_icerik_ids)
+        db.session.commit()
+
+        app.logger.info(f"Admin {current_user.id} toplu olarak {len(target_ids)} Shorts sildi: {target_ids}")
+        flash(f'{len(target_ids)} adet YouTube Shorts başarıyla silindi.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Shorts toplu silme hatası: {str(e)}")
+        flash('Seçilen Shorts videoları silinirken bir hata oluştu.', 'danger')
+
+    return redirect(url_for('list_shorts', **redirect_params))
+
+
+@app.route('/shorts_delete_all', methods=['POST'])
+@admin_required
+def delete_all_shorts():
+    """Admin - Aktif Filtre Kapsamındaki Tüm YouTube Shorts Videolarını Silme"""
+    redirect_params = _shorts_redirect_params(request.form, include_page=False)
+    confirm_text = (request.form.get('confirm_text') or '').strip()
+    if confirm_text != 'SİL':
+        flash('Onay metni hatalı ("SİL" yazılmalıdır). Silme işlemi iptal edildi.', 'danger')
+        return redirect(url_for('list_shorts', **redirect_params))
+
+    sinif_id = redirect_params.get('sinif_id')
+    ders_id = redirect_params.get('ders_id')
+    unite_id = redirect_params.get('unite_id')
+    icerik_id = redirect_params.get('icerik_id')
+    q = redirect_params.get('q')
+
+    try:
+        rows = _build_shorts_filter_query(
+            sinif_id=sinif_id,
+            ders_id=ders_id,
+            unite_id=unite_id,
+            icerik_id=icerik_id,
+            q=q,
+            eager=False,
+        ).with_entities(VideoIcerik.id, VideoIcerik.icerik_id).all()
+
+        if not rows:
+            flash('Silinecek eşleşen Shorts videosu bulunamadı.', 'warning')
+            return redirect(url_for('list_shorts', **redirect_params))
+
+        target_ids = [r[0] for r in rows]
+        affected_icerik_ids = {r[1] for r in rows}
+
+        VideoIcerik.query.filter(VideoIcerik.id.in_(target_ids)).delete(synchronize_session=False)
+        db.session.flush()
+        _renumber_shorts_for_icerikler(affected_icerik_ids)
+        db.session.commit()
+
+        app.logger.warning(
+            f"Admin {current_user.id} tümünü sil ile {len(target_ids)} Shorts sildi (filtre={redirect_params})"
+        )
+        flash(f'{len(target_ids)} adet YouTube Shorts kalıcı olarak silindi.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f"Shorts tümünü silme hatası: {str(e)}")
+        flash('Shorts videoları silinirken bir hata oluştu.', 'danger')
+
+    return redirect(url_for('list_shorts', **redirect_params))
 
 
 
